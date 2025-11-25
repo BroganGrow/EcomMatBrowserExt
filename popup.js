@@ -1,262 +1,357 @@
-// 主逻辑文件
-
+// State
 let productInfo = null;
 let selectedImages = new Set();
 
-// 页面加载时获取商品信息
+// DOM Elements
+const elements = {
+    productInfo: document.getElementById('productInfo'),
+    imageList: document.getElementById('imageList'),
+    imageCount: document.getElementById('imageCount'),
+    selectedCount: document.getElementById('selectedCount'),
+    selectAll: document.getElementById('selectAll'),
+    folderName: document.getElementById('folderName'),
+    previewPath: document.getElementById('previewPath'),
+    downloadBtn: document.getElementById('downloadBtn'),
+    packBtn: document.getElementById('packBtn'),
+    status: document.getElementById('status'),
+    copyLinkBtn: document.getElementById('copyLinkBtn'),
+    saveTitleBtn: document.getElementById('saveTitleBtn')
+};
+
+// Hover preview
+const previewOverlay = (() => {
+    const wrapper = document.createElement('div');
+    wrapper.className = 'image-hover-preview hidden';
+    const img = document.createElement('img');
+    wrapper.appendChild(img);
+    document.body.appendChild(wrapper);
+    return { wrapper, img };
+})();
+let previewTimer = null;
+
+// Initialize
 document.addEventListener('DOMContentLoaded', async () => {
+    loadSettings();
+    await initProductData();
+    setupEventListeners();
+});
+
+// Settings Management
+function loadSettings() {
+    chrome.storage.local.get(['folderName'], (result) => {
+        if (result.folderName) {
+            elements.folderName.value = result.folderName;
+            elements.previewPath.textContent = result.folderName;
+        }
+    });
+}
+
+function saveSettings() {
+    const folder = elements.folderName.value.trim() || 'Temu';
+    chrome.storage.local.set({ folderName: folder });
+    elements.previewPath.textContent = folder;
+    return folder;
+}
+
+// Data Initialization
+async function initProductData() {
     try {
-        // 获取当前活动标签页
         const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
         
-        // 检查是否在Temu网站
         if (!tab.url || !tab.url.includes('temu.com')) {
-            showStatus('请在Temu商品页面使用此扩展', 'error');
-            document.getElementById('productInfo').innerHTML = 
-                '<p style="color: #dc3545;">⚠️ 请先打开Temu商品页面</p>';
+            renderError('请在Temu商品详情页内使用');
             return;
         }
 
-        // 向内容脚本发送消息获取商品信息
         chrome.tabs.sendMessage(tab.id, { action: 'getProductInfo' }, (response) => {
             if (chrome.runtime.lastError) {
-                showStatus('无法获取商品信息，请刷新页面后重试', 'error');
+                renderError('请刷新页面后重试');
                 return;
             }
 
             if (response) {
                 productInfo = response;
-                displayProductInfo();
-                displayImages();
+                renderProductInfo();
+                renderImages();
             } else {
-                showStatus('未找到商品信息', 'error');
+                renderError('未找到商品信息');
             }
         });
     } catch (error) {
-        console.error('Error:', error);
-        showStatus('发生错误: ' + error.message, 'error');
+        renderError(error.message);
     }
-});
+}
 
-// 显示商品信息
-function displayProductInfo() {
-    const productInfoDiv = document.getElementById('productInfo');
-    productInfoDiv.innerHTML = `
-        <p class="product-title">${productInfo.title || '未找到标题'}</p>
+// Rendering
+function renderProductInfo() {
+    elements.productInfo.innerHTML = `
+        <p class="product-title" title="${productInfo.title}">${productInfo.title || '未命名商品'}</p>
         <p class="product-url">${productInfo.url}</p>
     `;
 }
 
-// 显示图片列表
-function displayImages() {
-    const imageListDiv = document.getElementById('imageList');
+function renderImages() {
+    elements.imageList.innerHTML = '';
     
     if (!productInfo.images || productInfo.images.length === 0) {
-        imageListDiv.innerHTML = '<p class="loading">未找到商品图片</p>';
+        elements.imageList.innerHTML = '<div class="empty-state">未找到图片</div>';
         return;
     }
 
-    imageListDiv.innerHTML = '';
-    
-    // 初始化所有图片为选中状态
-    productInfo.images.forEach((imgUrl, index) => {
-        selectedImages.add(index);
-        
-        const imageItem = document.createElement('div');
-        imageItem.className = 'image-item';
-        
-        const checkbox = document.createElement('input');
-        checkbox.type = 'checkbox';
-        checkbox.checked = true;
-        checkbox.dataset.index = index;
-        checkbox.addEventListener('change', handleImageSelect);
-        
-        const preview = document.createElement('img');
-        preview.src = imgUrl;
-        preview.className = 'image-preview';
-        preview.onerror = function() {
-            this.src = 'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="60" height="60"%3E%3Crect fill="%23ddd" width="60" height="60"/%3E%3Ctext x="50%25" y="50%25" text-anchor="middle" dy=".3em" fill="%23999" font-size="10"%3E图片加载失败%3C/text%3E%3C/svg%3E';
-        };
-        
-        const info = document.createElement('div');
-        info.className = 'image-info';
-        
-        const name = document.createElement('div');
-        name.className = 'image-name';
-        name.textContent = `图片 ${index + 1}`;
-        
-        const size = document.createElement('div');
-        size.className = 'image-size';
-        size.textContent = '点击下载查看';
-        
-        info.appendChild(name);
-        info.appendChild(size);
-        
-        imageItem.appendChild(checkbox);
-        imageItem.appendChild(preview);
-        imageItem.appendChild(info);
-        
-        imageListDiv.appendChild(imageItem);
-    });
-}
+    elements.imageCount.textContent = productInfo.images.length;
 
-// 处理图片选择
-function handleImageSelect(e) {
-    const index = parseInt(e.target.dataset.index);
-    if (e.target.checked) {
-        selectedImages.add(index);
-    } else {
-        selectedImages.delete(index);
-    }
-    
-    // 更新全选状态
-    updateSelectAllState();
-}
+    productInfo.images.forEach((url, index) => {
+        selectedImages.add(index); // Default select all
 
-// 全选/取消全选
-document.getElementById('selectAll').addEventListener('change', (e) => {
-    const checkboxes = document.querySelectorAll('#imageList input[type="checkbox"]');
-    checkboxes.forEach(checkbox => {
-        checkbox.checked = e.target.checked;
-        const index = parseInt(checkbox.dataset.index);
-        if (e.target.checked) {
-            selectedImages.add(index);
-        } else {
-            selectedImages.delete(index);
-        }
-    });
-});
-
-// 更新全选按钮状态
-function updateSelectAllState() {
-    const checkboxes = document.querySelectorAll('#imageList input[type="checkbox"]');
-    const allChecked = checkboxes.length > 0 && Array.from(checkboxes).every(cb => cb.checked);
-    document.getElementById('selectAll').checked = allChecked;
-}
-
-// 下载图片
-document.getElementById('downloadBtn').addEventListener('click', async () => {
-    if (!productInfo || selectedImages.size === 0) {
-        showStatus('请至少选择一张图片', 'error');
-        return;
-    }
-
-    const btn = document.getElementById('downloadBtn');
-    btn.disabled = true;
-    btn.textContent = '下载中...';
-    
-    try {
-        const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-        let downloadCount = 0;
-        const total = selectedImages.size;
+        const div = document.createElement('div');
+        div.className = 'image-item';
+        div.innerHTML = `
+            <img src="${url}" loading="lazy">
+            <input type="checkbox" checked data-index="${index}">
+        `;
         
-        // 清理商品标题作为文件名
-        const safeTitle = (productInfo.title || '商品').replace(/[<>:"/\\|?*]/g, '_').substring(0, 50);
-        
-        for (const index of selectedImages) {
-            const imgUrl = productInfo.images[index];
-            const filename = `${safeTitle}_${index + 1}.jpg`;
-            
-            try {
-                await chrome.downloads.download({
-                    url: imgUrl,
-                    filename: `Temu/${safeTitle}/${filename}`,
-                    saveAs: false
-                });
-                downloadCount++;
-            } catch (error) {
-                console.error(`下载图片 ${index + 1} 失败:`, error);
+        div.addEventListener('click', (e) => {
+            if (e.target.tagName !== 'INPUT') {
+                const checkbox = div.querySelector('input');
+                checkbox.checked = !checkbox.checked;
+                toggleSelection(index, checkbox.checked);
             }
-        }
-        
-        showStatus(`成功下载 ${downloadCount}/${total} 张图片`, 'success');
-    } catch (error) {
-        console.error('下载错误:', error);
-        showStatus('下载失败: ' + error.message, 'error');
-    } finally {
-        btn.disabled = false;
-        btn.textContent = '下载选中图片';
-    }
-});
+        });
 
-// 保存标题到TXT文件
-document.getElementById('saveTitleBtn').addEventListener('click', async () => {
-    if (!productInfo || !productInfo.title) {
+        div.querySelector('input').addEventListener('change', (e) => {
+            toggleSelection(index, e.target.checked);
+        });
+
+        div.addEventListener('mouseenter', (e) => {
+            const img = div.querySelector('img');
+            startPreviewTimer(img.src, e);
+        });
+
+        div.addEventListener('mouseleave', () => {
+            stopPreview();
+        });
+
+        div.addEventListener('mousemove', (e) => {
+            updatePreviewPosition(e);
+        });
+
+        elements.imageList.appendChild(div);
+    });
+
+    updateActionButtons();
+}
+
+function renderError(msg) {
+    elements.productInfo.innerHTML = `<p style="color: red;">${msg}</p>`;
+    elements.downloadBtn.disabled = true;
+    elements.packBtn.disabled = true;
+}
+
+// Event Handlers
+function setupEventListeners() {
+    elements.folderName.addEventListener('input', saveSettings);
+
+    elements.selectAll.addEventListener('change', (e) => {
+        const checkboxes = elements.imageList.querySelectorAll('input[type="checkbox"]');
+        checkboxes.forEach(cb => {
+            cb.checked = e.target.checked;
+            const index = parseInt(cb.dataset.index);
+            if (e.target.checked) selectedImages.add(index);
+            else selectedImages.delete(index);
+        });
+        updateActionButtons();
+    });
+
+    elements.downloadBtn.addEventListener('click', downloadIndividual);
+    elements.packBtn.addEventListener('click', downloadPacked);
+    
+    elements.copyLinkBtn.addEventListener('click', () => {
+        if (productInfo?.url) {
+            navigator.clipboard.writeText(productInfo.url);
+            showStatus('链接已复制', 'success');
+        }
+    });
+
+    elements.saveTitleBtn.addEventListener('click', copyTitleToClipboard);
+}
+
+function toggleSelection(index, isSelected) {
+    if (isSelected) selectedImages.add(index);
+    else selectedImages.delete(index);
+    updateActionButtons();
+    
+    // Update Select All state
+    elements.selectAll.checked = selectedImages.size === productInfo.images.length;
+}
+
+function updateActionButtons() {
+    const count = selectedImages.size;
+    elements.selectedCount.textContent = count;
+    elements.downloadBtn.disabled = count === 0;
+    elements.packBtn.disabled = count === 0;
+}
+
+function showStatus(msg, type = 'info') {
+    elements.status.textContent = msg;
+    elements.status.style.color = type === 'error' ? 'red' : (type === 'success' ? 'green' : '#666');
+    setTimeout(() => { elements.status.textContent = ''; }, 3000);
+}
+
+function startPreviewTimer(src, event) {
+    stopPreview();
+    previewTimer = setTimeout(() => {
+        previewOverlay.img.src = src;
+        previewOverlay.wrapper.classList.remove('hidden');
+        positionPreview(event);
+    }, 500);
+}
+
+function updatePreviewPosition(event) {
+    if (!previewOverlay.wrapper || previewOverlay.wrapper.classList.contains('hidden')) return;
+    positionPreview(event);
+}
+
+function positionPreview(event) {
+    const offset = 16;
+    const wrapper = previewOverlay.wrapper;
+    const width = wrapper.offsetWidth || 200;
+    const height = wrapper.offsetHeight || 200;
+    let x = event.clientX + offset;
+    let y = event.clientY + offset;
+
+    if (x + width > window.innerWidth) x = window.innerWidth - width - offset;
+    if (y + height > window.innerHeight) y = window.innerHeight - height - offset;
+
+    wrapper.style.left = `${x}px`;
+    wrapper.style.top = `${y}px`;
+}
+
+function stopPreview() {
+    if (previewTimer) {
+        clearTimeout(previewTimer);
+        previewTimer = null;
+    }
+    previewOverlay.wrapper.classList.add('hidden');
+}
+
+// Download Logic
+async function downloadIndividual() {
+    if (selectedImages.size === 0) return;
+
+    const folder = saveSettings();
+    const safeTitle = (productInfo.title || 'product').replace(/[<>:"/\\|?*]/g, '_').substring(0, 30);
+    let count = 0;
+
+    elements.downloadBtn.disabled = true;
+    showStatus('开始下载...');
+
+    for (const index of selectedImages) {
+        const url = productInfo.images[index];
+        const ext = url.split('.').pop().split(/[?#]/)[0] || 'jpg';
+        const filename = `${folder}/${safeTitle}_${index + 1}.${ext}`;
+
+        try {
+            await chrome.downloads.download({
+                url: url,
+                filename: filename,
+                conflictAction: 'uniquify',
+                saveAs: false
+            });
+            count++;
+        } catch (e) {
+            console.error(e);
+        }
+    }
+
+    elements.downloadBtn.disabled = false;
+    showStatus(`已发送 ${count} 个下载任务`, 'success');
+}
+
+async function downloadPacked() {
+    if (selectedImages.size === 0) return;
+
+    const folder = saveSettings(); // Use folder name for zip name
+    const safeTitle = (productInfo.title || 'product').replace(/[<>:"/\\|?*]/g, '_').substring(0, 30);
+    
+    elements.packBtn.disabled = true;
+    elements.packBtn.innerHTML = '<span class="loading-spinner" style="width:12px;height:12px;border-width:2px;margin:0"></span> 打包中...';
+    showStatus('正在打包图片...');
+
+    try {
+        const zip = new JSZip();
+        const imgFolder = zip.folder(safeTitle);
+        
+        const promises = Array.from(selectedImages).map(async (index) => {
+            const url = productInfo.images[index];
+            try {
+                const response = await fetch(url);
+                const blob = await response.blob();
+                const ext = blob.type.split('/')[1] || 'jpg';
+                imgFolder.file(`${safeTitle}_${index + 1}.${ext}`, blob);
+            } catch (e) {
+                console.error(`Failed to fetch ${url}`, e);
+            }
+        });
+
+        await Promise.all(promises);
+
+        // 写入商品信息文件，方便回溯
+        imgFolder.file(`${safeTitle}_info.txt`, buildProductInfoText());
+
+        const content = await zip.generateAsync({ type: "blob" });
+        const url = URL.createObjectURL(content);
+        
+        const zipName = `${folder ? folder + '/' : ''}${safeTitle}.zip`;
+        
+        await chrome.downloads.download({
+            url: url,
+            filename: zipName,
+            saveAs: false
+        });
+
+        showStatus('打包下载成功', 'success');
+        setTimeout(() => URL.revokeObjectURL(url), 10000);
+
+    } catch (e) {
+        console.error(e);
+        showStatus('打包失败: ' + e.message, 'error');
+    } finally {
+        elements.packBtn.disabled = false;
+        elements.packBtn.innerHTML = '<span class="icon">📦</span> 打包下载 (ZIP)';
+    }
+}
+
+async function copyTitleToClipboard() {
+    if (!productInfo?.title) {
         showStatus('未找到商品标题', 'error');
         return;
     }
 
     try {
-        const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-        const content = `商品标题: ${productInfo.title}\n商品链接: ${productInfo.url}\n保存时间: ${new Date().toLocaleString('zh-CN')}\n`;
-        
-        const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
-        const url = URL.createObjectURL(blob);
-        
-        const safeTitle = productInfo.title.replace(/[<>:"/\\|?*]/g, '_').substring(0, 50);
-        const filename = `Temu/${safeTitle}/商品信息.txt`;
-        
-        await chrome.downloads.download({
-            url: url,
-            filename: filename,
-            saveAs: false
-        });
-        
-        showStatus('标题已保存到TXT文件', 'success');
-        
-        // 清理URL对象
-        setTimeout(() => URL.revokeObjectURL(url), 1000);
-    } catch (error) {
-        console.error('保存错误:', error);
-        showStatus('保存失败: ' + error.message, 'error');
-    }
-});
-
-// 复制快捷链接
-document.getElementById('copyLinkBtn').addEventListener('click', async () => {
-    if (!productInfo || !productInfo.url) {
-        showStatus('未找到商品链接', 'error');
-        return;
-    }
-
-    try {
-        // 创建快捷链接（清理参数的基础URL）
-        const shortUrl = productInfo.url;
-        
-        // 使用Clipboard API复制
-        await navigator.clipboard.writeText(shortUrl);
-        showStatus('快捷链接已复制到剪贴板', 'success');
-    } catch (error) {
-        // 降级方案：使用传统方法
+        await navigator.clipboard.writeText(productInfo.title);
+        showStatus('标题已复制', 'success');
+    } catch (err) {
+        // fallback
+        const textarea = document.createElement('textarea');
+        textarea.value = productInfo.title;
+        textarea.style.position = 'fixed';
+        textarea.style.opacity = '0';
+        document.body.appendChild(textarea);
+        textarea.select();
         try {
-            const textArea = document.createElement('textarea');
-            textArea.value = productInfo.url;
-            textArea.style.position = 'fixed';
-            textArea.style.opacity = '0';
-            document.body.appendChild(textArea);
-            textArea.select();
             document.execCommand('copy');
-            document.body.removeChild(textArea);
-            showStatus('快捷链接已复制到剪贴板', 'success');
-        } catch (err) {
-            console.error('复制错误:', err);
-            showStatus('复制失败，请手动复制链接', 'error');
+            showStatus('标题已复制', 'success');
+        } catch (error) {
+            showStatus('复制失败，请手动复制', 'error');
+        } finally {
+            document.body.removeChild(textarea);
         }
-    }
-});
-
-// 显示状态消息
-function showStatus(message, type = 'info') {
-    const statusDiv = document.getElementById('status');
-    statusDiv.textContent = message;
-    statusDiv.className = `status ${type}`;
-    
-    // 3秒后自动隐藏成功和信息消息
-    if (type === 'success' || type === 'info') {
-        setTimeout(() => {
-            statusDiv.className = 'status';
-            statusDiv.textContent = '';
-        }, 3000);
     }
 }
 
+function buildProductInfoText() {
+    const title = productInfo?.title || '未命名商品';
+    const url = productInfo?.url || '未知链接';
+    const timestamp = new Date().toLocaleString();
+    return `标题: ${title}\n链接: ${url}\n导出时间: ${timestamp}`;
+}

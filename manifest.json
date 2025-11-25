@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "Temu效率工具",
-  "version": "1.0.0",
-  "description": "下载Temu商品图片、保存标题和生成快捷链接",
+  "name": "Temu素材管理",
+  "version": "2.0.0",
+  "description": "Temu商品图片批量下载、打包工具",
   "permissions": [
     "activeTab",
     "downloads",
@@ -33,4 +33,3 @@
     "128": "icon/icon128.png"
   }
 }
-

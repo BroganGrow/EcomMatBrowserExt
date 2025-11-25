@@ -3,45 +3,86 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Temu效率工具</title>
+    <title>Temu素材管理</title>
     <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-    <div class="container">
-        <h1>🛍️ Temu效率工具</h1>
-        
-        <div class="section">
-            <h2>商品信息</h2>
+    <header>
+        <div class="header-main">
+            <h1>
+                <img src="icon/icon48.png" alt="Temu素材管理图标" class="app-logo">
+                Temu素材管理
+            </h1>
+            <span class="version">v2.0</span>
+        </div>
+    </header>
+
+    <main>
+        <!-- 商品信息卡片 -->
+        <div class="card product-card">
+            <div class="card-header">
+                <h3>商品信息</h3>
+                <div class="actions">
+                    <button id="copyLinkBtn" class="icon-btn" title="复制链接">🔗</button>
+                    <button id="saveTitleBtn" class="icon-btn" title="复制标题">📋</button>
+                </div>
+            </div>
             <div id="productInfo" class="product-info">
-                <p class="loading">正在获取商品信息...</p>
+                <div class="loading-spinner"></div>
+                <p>正在获取商品信息...</p>
             </div>
         </div>
 
-        <div class="section">
-            <h2>商品图片</h2>
-            <div class="image-controls">
-                <label class="checkbox-label">
-                    <input type="checkbox" id="selectAll" checked>
-                    <span>全选</span>
-                </label>
-                <button id="downloadBtn" class="btn btn-primary">下载选中图片</button>
+        <!-- 设置区域 -->
+        <div class="card settings-card">
+            <div class="card-header">
+                <h3>下载设置</h3>
             </div>
-            <div id="imageList" class="image-list">
-                <p class="loading">正在加载图片...</p>
-            </div>
-        </div>
-
-        <div class="section">
-            <h2>操作</h2>
-            <div class="action-buttons">
-                <button id="saveTitleBtn" class="btn btn-secondary">保存标题到TXT</button>
-                <button id="copyLinkBtn" class="btn btn-secondary">复制快捷链接</button>
+            <div class="setting-item">
+                <label for="folderName">保存路径 (在下载文件夹下):</label>
+                <div class="input-group">
+                    <input type="text" id="folderName" placeholder="例如: Temu/MyShop" value="Temu">
+                </div>
+                <p class="hint">图片将保存在: Downloads/<span id="previewPath">Temu</span>/</p>
             </div>
         </div>
 
-        <div id="status" class="status"></div>
-    </div>
+        <!-- 图片区域 -->
+        <div class="card images-card">
+            <div class="card-header">
+                <div class="left">
+                    <h3>商品图片 <span id="imageCount" class="badge">0</span></h3>
+                </div>
+                <div class="right">
+                    <label class="checkbox-wrapper">
+                        <input type="checkbox" id="selectAll" checked>
+                        <span>全选</span>
+                    </label>
+                </div>
+            </div>
+            
+            <div id="imageList" class="image-grid">
+                <!-- 图片列表将在这里生成 -->
+                <div class="empty-state">等待加载...</div>
+            </div>
+        </div>
+    </main>
+
+    <footer>
+        <div class="footer-actions">
+            <button id="downloadBtn" class="btn btn-secondary">
+                <span class="icon">⬇️</span>
+                个别下载 (<span id="selectedCount">0</span>)
+            </button>
+            <button id="packBtn" class="btn btn-primary">
+                <span class="icon">📦</span>
+                打包下载 (ZIP)
+            </button>
+        </div>
+        <div id="status" class="status-bar"></div>
+    </footer>
+
+    <script src="jszip.min.js"></script>
     <script src="popup.js"></script>
 </body>
 </html>
-
