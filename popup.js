@@ -130,38 +130,55 @@ function renderImages() {
         return;
     }
 
-    elements.imageCount.textContent = productInfo.images.length;
+    // 使用带元数据的图片列表
+    const imagesWithMeta = productInfo.imagesWithMeta || productInfo.images.map(url => ({ url, isDuplicate: false }));
+    elements.imageCount.textContent = imagesWithMeta.length;
 
-    productInfo.images.forEach((url, index) => {
-        selectedImages.add(index); // Default select all
+    imagesWithMeta.forEach((imageData, index) => {
+        const url = typeof imageData === 'string' ? imageData : imageData.url;
+        const isDuplicate = imageData.isDuplicate || false;
+        
+        // 非重复图片默认选中
+        if (!isDuplicate) {
+            selectedImages.add(index);
+        }
 
         const div = document.createElement('div');
-        div.className = 'image-item';
-        div.dataset.imageSrc = url; // 存储图片URL到 dataset
+        div.className = isDuplicate ? 'image-item image-duplicate' : 'image-item';
+        div.dataset.imageSrc = url;
+        div.dataset.isDuplicate = isDuplicate;
+        
         div.innerHTML = `
-            <img src="${url}" loading="lazy">
-            <input type="checkbox" checked data-index="${index}">
+            <img src="${url}" loading="lazy" ${isDuplicate ? 'style="opacity: 0.4"' : ''}>
+            <input type="checkbox" ${isDuplicate ? 'disabled' : 'checked'} data-index="${index}">
+            ${isDuplicate ? '<span class="duplicate-badge">重复</span>' : ''}
         `;
         
-        div.addEventListener('click', (e) => {
-            if (e.target.tagName !== 'INPUT') {
-                const checkbox = div.querySelector('input');
-                checkbox.checked = !checkbox.checked;
-                toggleSelection(index, checkbox.checked);
-            }
-        });
+        // 重复图片不允许点击选择
+        if (!isDuplicate) {
+            div.addEventListener('click', (e) => {
+                if (e.target.tagName !== 'INPUT') {
+                    const checkbox = div.querySelector('input');
+                    checkbox.checked = !checkbox.checked;
+                    toggleSelection(index, checkbox.checked);
+                }
+            });
 
-        div.querySelector('input').addEventListener('change', (e) => {
-            toggleSelection(index, e.target.checked);
-        });
+            div.querySelector('input').addEventListener('change', (e) => {
+                toggleSelection(index, e.target.checked);
+            });
 
-        // 为每个 item 添加 mouseenter，但阻止子元素触发
-        div.addEventListener('mouseenter', (e) => {
-            // 只在直接进入 div 时触发，忽略从子元素冒泡上来的事件
-            if (e.target === div || e.target.closest('.image-item') === div) {
-                startPreviewTimer(url, e);
-            }
-        });
+            // 为每个 item 添加 mouseenter
+            div.addEventListener('mouseenter', (e) => {
+                if (e.target === div || e.target.closest('.image-item') === div) {
+                    startPreviewTimer(url, e);
+                }
+            });
+        } else {
+            // 重复图片添加提示
+            div.title = '此图片与前面的图片重复，无法选择';
+            div.style.cursor = 'not-allowed';
+        }
 
         elements.imageList.appendChild(div);
     });
@@ -333,13 +350,23 @@ async function downloadIndividual() {
     const safeTitle = (productInfo.title || 'product').replace(/[<>:"/\\|?*]/g, '_').substring(0, 30);
     const productId = ''; // TODO: Extract ID if available
     const saveAs = elements.saveAsToggle ? elements.saveAsToggle.checked : false;
+    const imagesWithMeta = productInfo.imagesWithMeta || productInfo.images.map(url => ({ url, isDuplicate: false }));
     let count = 0;
+    let skipped = 0;
 
     elements.downloadBtn.disabled = true;
     showStatus('开始下载...');
 
     for (const index of selectedImages) {
-        const url = productInfo.images[index];
+        const imageData = imagesWithMeta[index];
+        
+        // 跳过重复图片
+        if (imageData && imageData.isDuplicate) {
+            skipped++;
+            continue;
+        }
+        
+        const url = typeof imageData === 'string' ? imageData : (imageData.url || productInfo.images[index]);
         const ext = url.split('.').pop().split(/[?#]/)[0] || 'jpg';
         
         const baseName = formatFilename(template, index, safeTitle, productId);
@@ -359,7 +386,8 @@ async function downloadIndividual() {
     }
 
     elements.downloadBtn.disabled = false;
-    showStatus(`已发送 ${count} 个下载任务`, 'success');
+    const message = skipped > 0 ? `已发送 ${count} 个下载任务 (跳过 ${skipped} 个重复)` : `已发送 ${count} 个下载任务`;
+    showStatus(message, 'success');
 }
 
 async function downloadPacked() {
@@ -369,6 +397,7 @@ async function downloadPacked() {
     const safeTitle = (productInfo.title || 'product').replace(/[<>:"/\\|?*]/g, '_').substring(0, 30);
     const productId = ''; // TODO: Extract ID if available
     const saveAs = elements.saveAsToggle ? elements.saveAsToggle.checked : false;
+    const imagesWithMeta = productInfo.imagesWithMeta || productInfo.images.map(url => ({ url, isDuplicate: false }));
     
     elements.packBtn.disabled = true;
     elements.packBtn.innerHTML = '<span class="loading-spinner" style="width:12px;height:12px;border-width:2px;margin:0"></span> 打包中...';
@@ -377,9 +406,18 @@ async function downloadPacked() {
     try {
         const zip = new JSZip();
         const imgFolder = zip.folder(safeTitle);
+        let skipped = 0;
         
         const promises = Array.from(selectedImages).map(async (index) => {
-            const url = productInfo.images[index];
+            const imageData = imagesWithMeta[index];
+            
+            // 跳过重复图片
+            if (imageData && imageData.isDuplicate) {
+                skipped++;
+                return;
+            }
+            
+            const url = typeof imageData === 'string' ? imageData : (imageData.url || productInfo.images[index]);
             try {
                 const response = await fetch(url);
                 const blob = await response.blob();
@@ -408,7 +446,8 @@ async function downloadPacked() {
             saveAs
         });
 
-        showStatus('打包下载成功', 'success');
+        const message = skipped > 0 ? `打包下载成功 (跳过 ${skipped} 个重复)` : '打包下载成功';
+        showStatus(message, 'success');
         setTimeout(() => URL.revokeObjectURL(url), 10000);
 
     } catch (e) {

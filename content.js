@@ -57,10 +57,12 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
 });
 
 function extractProductInfo() {
+    const imagesData = getImages();
     return {
         title: getTitle(),
         url: getCleanUrl(),
-        images: getImages()
+        images: imagesData.map(item => item.url),
+        imagesWithMeta: imagesData  // 包含重复标记的完整数据
     };
 }
 
@@ -88,7 +90,8 @@ function getTitle() {
 }
 
 function getImages() {
-    const imageSet = new Set();
+    const imageArray = [];  // 保持顺序的数组
+    const seenUrls = new Set();  // 用于检测重复
     
     // 1. 尝试找到主图区域容器（优先级最高）
     let containerFound = false;
@@ -101,24 +104,24 @@ function getImages() {
             
             const images = container.querySelectorAll('img');
             if (images.length > 0) {
-                extractFromElements(images, imageSet, false, container);
+                extractFromElements(images, imageArray, seenUrls, false, container);
                 containerFound = true;
                 
                 // 如果找到足够的主图，停止搜索
-                if (imageSet.size >= 5) {
-                    return Array.from(imageSet).slice(0, CONFIG.maxImages);
+                if (imageArray.length >= 5) {
+                    return imageArray.slice(0, CONFIG.maxImages);
                 }
             }
         }
     }
 
     // 2. Fallback: 如果主图区域没找到足够图片，扫描整个文档
-    if (imageSet.size < 3) {
+    if (imageArray.length < 3) {
         const allImages = document.querySelectorAll('img');
-        extractFromElements(allImages, imageSet, true, null); // strictMode = true
+        extractFromElements(allImages, imageArray, seenUrls, true, null); // strictMode = true
     }
 
-    return Array.from(imageSet).slice(0, CONFIG.maxImages);
+    return imageArray.slice(0, CONFIG.maxImages);
 }
 
 // 检查容器是否属于排除区域
@@ -131,7 +134,7 @@ function isExcludedContainer(container) {
     return false;
 }
 
-function extractFromElements(elements, set, strictMode = false, container = null) {
+function extractFromElements(elements, array, seenUrls, strictMode = false, container = null) {
     const candidates = [];
 
     elements.forEach(img => {
@@ -178,7 +181,15 @@ function extractFromElements(elements, set, strictMode = false, container = null
         return scoreA - scoreB;
     });
 
-    candidates.forEach(c => set.add(c.src));
+    // 添加到数组，标记是否重复
+    candidates.forEach(c => {
+        const isDuplicate = seenUrls.has(c.src);
+        array.push({
+            url: c.src,
+            isDuplicate: isDuplicate
+        });
+        seenUrls.add(c.src);
+    });
 }
 
 function getHighestResUrl(img) {
