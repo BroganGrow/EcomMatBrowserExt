@@ -27,11 +27,18 @@
                 <button id="closeSettingsBtn" class="icon-btn" title="关闭">✖️</button>
             </div>
             <div class="setting-item">
-                <label for="folderName">保存路径 (在下载文件夹下):</label>
+                <label for="folderName">保存路径 (在浏览器默认下载文件夹下):</label>
                 <div class="input-group">
                     <input type="text" id="folderName" placeholder="例如: Temu/MyShop" value="Temu">
                 </div>
                 <p class="hint">图片将保存在: Downloads/<span id="previewPath">Temu</span>/</p>
+            </div>
+            <div class="setting-item">
+                <label for="filenameTemplate">文件命名规则:</label>
+                <div class="input-group">
+                    <input type="text" id="filenameTemplate" placeholder="例如: {title}_{no}" value="主图{no}">
+                </div>
+                <p class="hint">支持变量: {no}=序号, {title}=商品标题, {id}=商品ID</p>
             </div>
             <div class="setting-item">
                 <label class="checkbox-wrapper" for="saveAsToggle">

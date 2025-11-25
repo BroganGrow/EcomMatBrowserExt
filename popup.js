@@ -17,6 +17,7 @@ const elements = {
     copyLinkBtn: document.getElementById('copyLinkBtn'),
     saveTitleBtn: document.getElementById('saveTitleBtn'),
     saveAsToggle: document.getElementById('saveAsToggle'),
+    filenameTemplate: document.getElementById('filenameTemplate'),
     settingsBtn: document.getElementById('settingsBtn'),
     settingsPanel: document.getElementById('settingsPanel'),
     closeSettingsBtn: document.getElementById('closeSettingsBtn')
@@ -42,10 +43,13 @@ document.addEventListener('DOMContentLoaded', async () => {
 
 // Settings Management
 function loadSettings() {
-    chrome.storage.local.get(['folderName', 'saveAsEnabled'], (result) => {
+    chrome.storage.local.get(['folderName', 'saveAsEnabled', 'filenameTemplate'], (result) => {
         if (result.folderName) {
             elements.folderName.value = result.folderName;
             elements.previewPath.textContent = result.folderName;
+        }
+        if (result.filenameTemplate) {
+            elements.filenameTemplate.value = result.filenameTemplate;
         }
         const saveAsEnabled = Boolean(result.saveAsEnabled);
         if (elements.saveAsToggle) {
@@ -56,10 +60,28 @@ function loadSettings() {
 
 function saveSettings() {
     const folder = elements.folderName.value.trim() || 'Temu';
-    chrome.storage.local.set({ folderName: folder });
+    const template = elements.filenameTemplate.value.trim() || '主图{no}';
+    
+    chrome.storage.local.set({ 
+        folderName: folder,
+        filenameTemplate: template 
+    });
+    
     elements.previewPath.textContent = folder;
-    return folder;
+    return { folder, template };
 }
+
+function formatFilename(template, index, title, id = '') {
+    const no = index + 1;
+    let name = template
+        .replace('{no}', no)
+        .replace('{title}', title)
+        .replace('{id}', id);
+    
+    // Sanitize filename
+    return name.replace(/[<>:"/\\|?*]/g, '_').substring(0, 100); // Limit length
+}
+
 
 // Data Initialization
 async function initProductData() {
@@ -158,6 +180,9 @@ function renderError(msg) {
 // Event Handlers
 function setupEventListeners() {
     elements.folderName.addEventListener('input', saveSettings);
+    if (elements.filenameTemplate) {
+        elements.filenameTemplate.addEventListener('input', saveSettings);
+    }
     if (elements.saveAsToggle) {
         elements.saveAsToggle.addEventListener('change', (e) => {
             chrome.storage.local.set({ saveAsEnabled: e.target.checked });
@@ -271,8 +296,9 @@ function stopPreview() {
 async function downloadIndividual() {
     if (selectedImages.size === 0) return;
 
-    const folder = saveSettings();
+    const { folder, template } = saveSettings();
     const safeTitle = (productInfo.title || 'product').replace(/[<>:"/\\|?*]/g, '_').substring(0, 30);
+    const productId = ''; // TODO: Extract ID if available
     const saveAs = elements.saveAsToggle ? elements.saveAsToggle.checked : false;
     let count = 0;
 
@@ -282,8 +308,8 @@ async function downloadIndividual() {
     for (const index of selectedImages) {
         const url = productInfo.images[index];
         const ext = url.split('.').pop().split(/[?#]/)[0] || 'jpg';
-        const imageNumber = index + 1;
-        const baseName = `主图${imageNumber}`;
+        
+        const baseName = formatFilename(template, index, safeTitle, productId);
         const filename = `${folder}/${baseName}.${ext}`;
 
         try {
@@ -306,8 +332,9 @@ async function downloadIndividual() {
 async function downloadPacked() {
     if (selectedImages.size === 0) return;
 
-    const folder = saveSettings(); // Use folder name for zip name
+    const { folder, template } = saveSettings(); // Use folder name for zip name
     const safeTitle = (productInfo.title || 'product').replace(/[<>:"/\\|?*]/g, '_').substring(0, 30);
+    const productId = ''; // TODO: Extract ID if available
     const saveAs = elements.saveAsToggle ? elements.saveAsToggle.checked : false;
     
     elements.packBtn.disabled = true;
@@ -324,8 +351,8 @@ async function downloadPacked() {
                 const response = await fetch(url);
                 const blob = await response.blob();
                 const ext = blob.type.split('/')[1] || 'jpg';
-                const imageNumber = index + 1;
-                const baseName = `主图${imageNumber}`;
+                
+                const baseName = formatFilename(template, index, safeTitle, productId);
                 imgFolder.file(`${baseName}.${ext}`, blob);
             } catch (e) {
                 console.error(`Failed to fetch ${url}`, e);
