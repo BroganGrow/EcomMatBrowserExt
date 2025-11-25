@@ -3,24 +3,47 @@
 // Configuration
 const CONFIG = {
     maxImages: 30,
-    minImageSize: 50, // px
+    minImageSize: 100, // px - 提高最小尺寸，过滤小图标
     ignoredPatterns: [
         'icon', 'logo', 'avatar', 'badge', 'ad-image', 
         'favicon', 'sprite', 'video', '.mp4', '.mov', 
-        '/16x16/', '/20x20/', '/32x32/'
+        '/16x16/', '/20x20/', '/32x32/', '/48x48/', '/64x64/',
+        'recommend', 'related', 'similar', // 过滤推荐商品
+        'seller', 'shop', 'store', 'merchant' // 过滤商家/店铺相关
     ],
+    // 更精确的主图区域选择器（优先级从高到低）
     gallerySelectors: [
-        '[class*="goodsDetailInfo"]',
-        '[class*="goods-gallery"]', 
+        // Temu 主图区域的特征选择器
         '[class*="GoodsImage"]',
+        '[class*="ProductImage"]', 
+        '[class*="goodsImage"]',
         '[class*="productImage"]',
-        '[class*="ImageCarousel"]',
         '[class*="MainImage"]',
-        '[class*="ProductGallery"]',
-        '[data-testid*="gallery"]',
-        '[class*="thumbnails"]',
-        '[class*="thumb-list"]',
-        '[class*="swiper-wrapper"]'
+        '[class*="mainImage"]',
+        '[data-testid*="product-image"]',
+        '[data-testid*="main-image"]',
+        // 主图轮播容器（仅限左侧主图区域）
+        '.goods-gallery',
+        '.product-gallery',
+        // 缩略图列表
+        '[class*="thumb"]',
+        '[class*="thumbnail"]'
+    ],
+    // 需要排除的区域（推荐商品、相关商品、店铺信息等）
+    excludeSelectors: [
+        '[class*="recommend"]',
+        '[class*="related"]',
+        '[class*="similar"]',
+        '[class*="you-may-like"]',
+        '[class*="also-bought"]',
+        '[class*="hot-sale"]',
+        '[class*="seller"]',
+        '[class*="shop"]',
+        '[class*="store"]',
+        '[class*="merchant"]',
+        '[class*="vendor"]',
+        '[class*="review"]',  // 评论区
+        '[class*="comment"]'  // 评论区
     ]
 };
 
@@ -67,61 +90,93 @@ function getTitle() {
 function getImages() {
     const imageSet = new Set();
     
-    // 1. Try finding the specific gallery container first (Highest Accuracy)
+    // 1. 尝试找到主图区域容器（优先级最高）
     let containerFound = false;
     for (const selector of CONFIG.gallerySelectors) {
-        const container = document.querySelector(selector);
-        if (container) {
+        const containers = document.querySelectorAll(selector);
+        
+        for (const container of containers) {
+            // 排除推荐商品等区域
+            if (isExcludedContainer(container)) continue;
+            
             const images = container.querySelectorAll('img');
             if (images.length > 0) {
-                extractFromElements(images, imageSet);
+                extractFromElements(images, imageSet, false, container);
                 containerFound = true;
-                // If we found a gallery and got images, we might stop or continue to find more
-                if (imageSet.size > 5) break; 
+                
+                // 如果找到足够的主图，停止搜索
+                if (imageSet.size >= 5) {
+                    return Array.from(imageSet).slice(0, CONFIG.maxImages);
+                }
             }
         }
     }
 
-    // 2. Fallback: Scan entire document if gallery didn't yield enough
+    // 2. Fallback: 如果主图区域没找到足够图片，扫描整个文档
     if (imageSet.size < 3) {
         const allImages = document.querySelectorAll('img');
-        extractFromElements(allImages, imageSet, true); // true = perform strict size/position checks
+        extractFromElements(allImages, imageSet, true, null); // strictMode = true
     }
 
     return Array.from(imageSet).slice(0, CONFIG.maxImages);
 }
 
-function extractFromElements(elements, set, strictMode = false) {
+// 检查容器是否属于排除区域
+function isExcludedContainer(container) {
+    for (const selector of CONFIG.excludeSelectors) {
+        if (container.closest(selector)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+function extractFromElements(elements, set, strictMode = false, container = null) {
     const candidates = [];
 
     elements.forEach(img => {
+        // 排除不在推荐区域的图片
+        if (isExcludedContainer(img)) return;
+        
         const src = getHighestResUrl(img);
         if (!src) return;
 
+        // 严格模式或基本验证
         if (strictMode) {
             if (!isValidImageElement(img)) return;
+        } else {
+            // 非严格模式也要做基本尺寸检查
+            const rect = img.getBoundingClientRect();
+            if (rect.width < CONFIG.minImageSize || rect.height < CONFIG.minImageSize) return;
         }
 
         if (isValidUrl(src)) {
-            // Store candidate with position info for sorting
             const rect = img.getBoundingClientRect();
             candidates.push({
                 src: src,
                 top: rect.top,
-                size: rect.width * rect.height
+                left: rect.left,
+                size: rect.width * rect.height,
+                element: img
             });
         }
     });
 
-    // Sort by relevance (Usually top-most and large images are main product images)
-    if (strictMode) {
-        candidates.sort((a, b) => {
-            // Prefer images near the top (but not negative/hidden)
+    // 排序：优先选择左上角的大图
+    candidates.sort((a, b) => {
+        // 严格模式：按位置排序（顶部优先）
+        if (strictMode) {
             const topScoreA = a.top > 0 ? a.top : 10000;
             const topScoreB = b.top > 0 ? b.top : 10000;
             return topScoreA - topScoreB;
-        });
-    }
+        }
+        
+        // 非严格模式：主图区域，按左侧位置排序（主图在左，缩略图也在左）
+        // 优先左上角的图片
+        const scoreA = (a.left < 500 ? 0 : 1000) + a.top;
+        const scoreB = (b.left < 500 ? 0 : 1000) + b.top;
+        return scoreA - scoreB;
+    });
 
     candidates.forEach(c => set.add(c.src));
 }
@@ -177,6 +232,17 @@ function isValidImageElement(img) {
 
     // Must be generally in the viewable area or slightly below
     if (rect.top < -1000 || rect.top > window.innerHeight * 3) return false;
+
+    // 排除圆形图片（通常是头像/logo）
+    const borderRadius = style.borderRadius;
+    if (borderRadius === '50%' || borderRadius === '100%') return false;
+    
+    // 如果图片接近正方形且较小，可能是头像
+    const aspectRatio = rect.width / rect.height;
+    if (Math.abs(aspectRatio - 1) < 0.1 && rect.width < 150) {
+        // 接近正方形且小于150px，可能是头像/logo
+        return false;
+    }
 
     return true;
 }
