@@ -33,6 +33,8 @@ const previewOverlay = (() => {
     return { wrapper, img };
 })();
 let previewTimer = null;
+let currentPreviewSrc = null;  // 当前预览的图片URL
+let isPreviewVisible = false;  // 预览是否可见
 
 // Initialize
 document.addEventListener('DOMContentLoaded', async () => {
@@ -135,6 +137,7 @@ function renderImages() {
 
         const div = document.createElement('div');
         div.className = 'image-item';
+        div.dataset.imageSrc = url; // 存储图片URL到 dataset
         div.innerHTML = `
             <img src="${url}" loading="lazy">
             <input type="checkbox" checked data-index="${index}">
@@ -152,20 +155,20 @@ function renderImages() {
             toggleSelection(index, e.target.checked);
         });
 
+        // 为每个 item 添加 mouseenter，但阻止子元素触发
         div.addEventListener('mouseenter', (e) => {
-            const img = div.querySelector('img');
-            startPreviewTimer(img.src, e);
-        });
-
-        div.addEventListener('mouseleave', () => {
-            stopPreview();
-        });
-
-        div.addEventListener('mousemove', (e) => {
-            updatePreviewPosition(e);
+            // 只在直接进入 div 时触发，忽略从子元素冒泡上来的事件
+            if (e.target === div || e.target.closest('.image-item') === div) {
+                startPreviewTimer(url, e);
+            }
         });
 
         elements.imageList.appendChild(div);
+    });
+
+    // 只在鼠标离开整个图片列表区域时隐藏预览
+    elements.imageList.addEventListener('mouseleave', () => {
+        stopPreview();
     });
 
     updateActionButtons();
@@ -270,17 +273,31 @@ function showStatus(msg, type = 'info') {
 }
 
 function startPreviewTimer(src, event) {
-    stopPreview();
+    // 如果是同一张图片，什么都不做（位置也不更新）
+    if (currentPreviewSrc === src) {
+        return;
+    }
+    
+    // 如果预览已经显示，直接切换图片并更新位置（无需等待）
+    if (isPreviewVisible) {
+        previewOverlay.img.src = src;
+        currentPreviewSrc = src;
+        positionPreview(event);
+        return;
+    }
+    
+    // 首次显示预览，需要等待延迟
+    if (previewTimer) {
+        clearTimeout(previewTimer);
+    }
+    
+    currentPreviewSrc = src;
     previewTimer = setTimeout(() => {
         previewOverlay.img.src = src;
         previewOverlay.wrapper.classList.remove('hidden');
+        isPreviewVisible = true;
         positionPreview(event);
-    }, 300);
-}
-
-function updatePreviewPosition(event) {
-    if (!previewOverlay.wrapper || previewOverlay.wrapper.classList.contains('hidden')) return;
-    positionPreview(event);
+    }, 500);
 }
 
 function positionPreview(event) {
@@ -304,6 +321,8 @@ function stopPreview() {
         previewTimer = null;
     }
     previewOverlay.wrapper.classList.add('hidden');
+    isPreviewVisible = false;
+    currentPreviewSrc = null;
 }
 
 // Download Logic
