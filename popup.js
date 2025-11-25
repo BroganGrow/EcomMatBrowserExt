@@ -250,9 +250,23 @@ function updateActionButtons() {
 }
 
 function showStatus(msg, type = 'info') {
-    elements.status.textContent = msg;
-    elements.status.style.color = type === 'error' ? 'red' : (type === 'success' ? 'green' : '#666');
-    setTimeout(() => { elements.status.textContent = ''; }, 3000);
+    const toast = elements.status;
+    toast.textContent = msg;
+    toast.classList.remove('hidden');
+    
+    // 根据类型设置背景色
+    if (type === 'error') {
+        toast.style.background = 'rgba(220, 38, 38, 0.9)';
+    } else if (type === 'success') {
+        toast.style.background = 'rgba(34, 197, 94, 0.9)';
+    } else {
+        toast.style.background = 'rgba(0, 0, 0, 0.85)';
+    }
+    
+    setTimeout(() => {
+        toast.classList.add('hidden');
+        toast.textContent = '';
+    }, 3000);
 }
 
 function startPreviewTimer(src, event) {

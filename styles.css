@@ -302,12 +302,35 @@ footer {
     margin-left: 4px;
 }
 
-.status-bar {
-    font-size: 11px;
+/* Toast 提示 (居中悬浮) */
+.toast {
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    background: rgba(0, 0, 0, 0.85);
+    color: white;
+    padding: 12px 20px;
+    border-radius: 8px;
+    font-size: 14px;
+    z-index: 10000;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.3s ease;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+    max-width: 80%;
     text-align: center;
-    margin-top: 6px;
-    min-height: 14px;
-    color: var(--text-sub);
+    word-wrap: break-word;
+}
+
+.toast.hidden {
+    opacity: 0;
+    visibility: hidden;
+}
+
+.toast:not(.hidden) {
+    opacity: 1;
+    visibility: visible;
 }
 
 .loading-spinner {
