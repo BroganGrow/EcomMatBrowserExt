@@ -248,7 +248,9 @@ async function downloadIndividual() {
     for (const index of selectedImages) {
         const url = productInfo.images[index];
         const ext = url.split('.').pop().split(/[?#]/)[0] || 'jpg';
-        const filename = `${folder}/${safeTitle}_${index + 1}.${ext}`;
+        const imageNumber = index + 1;
+        const baseName = `主图${imageNumber}`;
+        const filename = `${folder}/${baseName}.${ext}`;
 
         try {
             await chrome.downloads.download({
@@ -287,7 +289,9 @@ async function downloadPacked() {
                 const response = await fetch(url);
                 const blob = await response.blob();
                 const ext = blob.type.split('/')[1] || 'jpg';
-                imgFolder.file(`${safeTitle}_${index + 1}.${ext}`, blob);
+                const imageNumber = index + 1;
+                const baseName = `主图${imageNumber}`;
+                imgFolder.file(`${baseName}.${ext}`, blob);
             } catch (e) {
                 console.error(`Failed to fetch ${url}`, e);
             }
