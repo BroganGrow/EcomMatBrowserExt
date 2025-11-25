@@ -13,30 +13,18 @@
                 <img src="icon/icon48.png" alt="Temu素材管理图标" class="app-logo">
                 Temu素材管理
             </h1>
-            <span class="version">v1.0</span>
+            <div class="header-right">
+                <button id="settingsBtn" class="icon-btn" title="设置">⚙️</button>
+            </div>
         </div>
     </header>
 
-    <main>
-        <!-- 商品信息卡片 -->
-        <div class="card product-card">
-            <div class="card-header">
-                <h3>商品信息</h3>
-                <div class="actions">
-                    <button id="copyLinkBtn" class="icon-btn" title="复制链接">🔗</button>
-                    <button id="saveTitleBtn" class="icon-btn" title="复制标题">📋</button>
-                </div>
-            </div>
-            <div id="productInfo" class="product-info">
-                <div class="loading-spinner"></div>
-                <p>正在获取商品信息...</p>
-            </div>
-        </div>
-
-        <!-- 设置区域 -->
+    <!-- 设置面板 (默认隐藏) -->
+    <div id="settingsPanel" class="settings-panel hidden">
         <div class="card settings-card">
             <div class="card-header">
                 <h3>下载设置</h3>
+                <button id="closeSettingsBtn" class="icon-btn" title="关闭">✖️</button>
             </div>
             <div class="setting-item">
                 <label for="folderName">保存路径 (在下载文件夹下):</label>
@@ -51,6 +39,23 @@
                     <span>下载时弹出“另存为”对话框</span>
                 </label>
                 <p class="hint">应用于单独下载和打包下载</p>
+            </div>
+        </div>
+    </div>
+
+    <main>
+        <!-- 商品信息卡片 -->
+        <div class="card product-card">
+            <div class="card-header">
+                <h3>商品信息</h3>
+                <div class="actions">
+                    <button id="copyLinkBtn" class="icon-btn" title="复制链接">🔗</button>
+                    <button id="saveTitleBtn" class="icon-btn" title="复制标题">📋</button>
+                </div>
+            </div>
+            <div id="productInfo" class="product-info">
+                <div class="loading-spinner"></div>
+                <p>正在获取商品信息...</p>
             </div>
         </div>
 

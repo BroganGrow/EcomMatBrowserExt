@@ -16,7 +16,10 @@ const elements = {
     status: document.getElementById('status'),
     copyLinkBtn: document.getElementById('copyLinkBtn'),
     saveTitleBtn: document.getElementById('saveTitleBtn'),
-    saveAsToggle: document.getElementById('saveAsToggle')
+    saveAsToggle: document.getElementById('saveAsToggle'),
+    settingsBtn: document.getElementById('settingsBtn'),
+    settingsPanel: document.getElementById('settingsPanel'),
+    closeSettingsBtn: document.getElementById('closeSettingsBtn')
 };
 
 // Hover preview
@@ -183,6 +186,26 @@ function setupEventListeners() {
     });
 
     elements.saveTitleBtn.addEventListener('click', copyTitleToClipboard);
+
+    if (elements.settingsBtn) {
+        elements.settingsBtn.addEventListener('click', toggleSettings);
+    }
+    if (elements.closeSettingsBtn) {
+        elements.closeSettingsBtn.addEventListener('click', toggleSettings);
+    }
+    if (elements.settingsPanel) {
+        elements.settingsPanel.addEventListener('click', (e) => {
+            if (e.target === elements.settingsPanel) {
+                toggleSettings();
+            }
+        });
+    }
+}
+
+function toggleSettings() {
+    if (elements.settingsPanel) {
+        elements.settingsPanel.classList.toggle('hidden');
+    }
 }
 
 function toggleSelection(index, isSelected) {

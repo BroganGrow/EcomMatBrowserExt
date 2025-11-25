@@ -117,6 +117,39 @@ main {
 }
 
 /* Settings */
+.settings-panel {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: rgba(0,0,0,0.5);
+    z-index: 200;
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    padding-top: 60px;
+    backdrop-filter: blur(2px);
+    transition: opacity 0.2s;
+}
+
+.settings-panel.hidden {
+    opacity: 0;
+    pointer-events: none;
+}
+
+.settings-panel .settings-card {
+    width: 90%;
+    max-width: 360px;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+    animation: slideDown 0.2s ease-out;
+}
+
+@keyframes slideDown {
+    from { transform: translateY(-20px); opacity: 0; }
+    to { transform: translateY(0); opacity: 1; }
+}
+
 .setting-item {
     padding: 12px;
 }
@@ -323,4 +356,15 @@ footer {
     max-height: 260px;
     display: block;
     object-fit: contain;
+}
+
+.checkbox-wrapper {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+}
+
+.checkbox-wrapper input {
+    cursor: pointer;
 }
