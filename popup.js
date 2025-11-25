@@ -261,7 +261,7 @@ function startPreviewTimer(src, event) {
         previewOverlay.img.src = src;
         previewOverlay.wrapper.classList.remove('hidden');
         positionPreview(event);
-    }, 500);
+    }, 300);
 }
 
 function updatePreviewPosition(event) {
