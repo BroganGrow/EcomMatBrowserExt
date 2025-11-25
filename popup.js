@@ -15,7 +15,8 @@ const elements = {
     packBtn: document.getElementById('packBtn'),
     status: document.getElementById('status'),
     copyLinkBtn: document.getElementById('copyLinkBtn'),
-    saveTitleBtn: document.getElementById('saveTitleBtn')
+    saveTitleBtn: document.getElementById('saveTitleBtn'),
+    saveAsToggle: document.getElementById('saveAsToggle')
 };
 
 // Hover preview
@@ -38,10 +39,14 @@ document.addEventListener('DOMContentLoaded', async () => {
 
 // Settings Management
 function loadSettings() {
-    chrome.storage.local.get(['folderName'], (result) => {
+    chrome.storage.local.get(['folderName', 'saveAsEnabled'], (result) => {
         if (result.folderName) {
             elements.folderName.value = result.folderName;
             elements.previewPath.textContent = result.folderName;
+        }
+        const saveAsEnabled = Boolean(result.saveAsEnabled);
+        if (elements.saveAsToggle) {
+            elements.saveAsToggle.checked = saveAsEnabled;
         }
     });
 }
@@ -150,6 +155,11 @@ function renderError(msg) {
 // Event Handlers
 function setupEventListeners() {
     elements.folderName.addEventListener('input', saveSettings);
+    if (elements.saveAsToggle) {
+        elements.saveAsToggle.addEventListener('change', (e) => {
+            chrome.storage.local.set({ saveAsEnabled: e.target.checked });
+        });
+    }
 
     elements.selectAll.addEventListener('change', (e) => {
         const checkboxes = elements.imageList.querySelectorAll('input[type="checkbox"]');
@@ -240,6 +250,7 @@ async function downloadIndividual() {
 
     const folder = saveSettings();
     const safeTitle = (productInfo.title || 'product').replace(/[<>:"/\\|?*]/g, '_').substring(0, 30);
+    const saveAs = elements.saveAsToggle ? elements.saveAsToggle.checked : false;
     let count = 0;
 
     elements.downloadBtn.disabled = true;
@@ -257,7 +268,7 @@ async function downloadIndividual() {
                 url: url,
                 filename: filename,
                 conflictAction: 'uniquify',
-                saveAs: false
+                saveAs
             });
             count++;
         } catch (e) {
@@ -274,6 +285,7 @@ async function downloadPacked() {
 
     const folder = saveSettings(); // Use folder name for zip name
     const safeTitle = (productInfo.title || 'product').replace(/[<>:"/\\|?*]/g, '_').substring(0, 30);
+    const saveAs = elements.saveAsToggle ? elements.saveAsToggle.checked : false;
     
     elements.packBtn.disabled = true;
     elements.packBtn.innerHTML = '<span class="loading-spinner" style="width:12px;height:12px;border-width:2px;margin:0"></span> 打包中...';
@@ -310,7 +322,7 @@ async function downloadPacked() {
         await chrome.downloads.download({
             url: url,
             filename: zipName,
-            saveAs: false
+            saveAs
         });
 
         showStatus('打包下载成功', 'success');
