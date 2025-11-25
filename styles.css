@@ -351,9 +351,13 @@ footer {
     visibility: hidden;
 }
 
+.image-hover-preview {
+    max-width: 420px;
+}
+
 .image-hover-preview img {
-    max-width: 260px;
-    max-height: 260px;
+    max-width: 400px;
+    max-height: 400px;
     display: block;
     object-fit: contain;
 }
