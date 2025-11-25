@@ -353,5 +353,5 @@ function buildProductInfoText() {
     const title = productInfo?.title || '未命名商品';
     const url = productInfo?.url || '未知链接';
     const timestamp = new Date().toLocaleString();
-    return `标题: ${title}\n链接: ${url}\n导出时间: ${timestamp}`;
+    return `标题: \n${title}\n链接: ${url}\n导出时间: ${timestamp}`;
 }
