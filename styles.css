@@ -41,6 +41,12 @@ header {
     align-items: center;
 }
 
+.header-right {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
 h1 {
     font-size: 16px;
     font-weight: 600;
@@ -152,6 +158,70 @@ main {
 
 .setting-item {
     padding: 12px;
+}
+
+/* Info Panel */
+.info-content {
+    padding: 12px;
+}
+
+.info-item {
+    margin-bottom: 16px;
+    padding-bottom: 16px;
+    border-bottom: 1px solid #f0f0f0;
+}
+
+.info-item:last-child {
+    border-bottom: none;
+    margin-bottom: 0;
+    padding-bottom: 0;
+}
+
+.info-item label {
+    display: inline-block;
+    font-weight: 600;
+    color: var(--text-main);
+    margin-right: 8px;
+    min-width: 50px;
+}
+
+.info-item span {
+    color: var(--text-sub);
+}
+
+.info-item.copyright {
+    margin-top: 20px;
+    padding-top: 16px;
+    border-top: 2px solid var(--border-color);
+}
+
+.info-item.copyright p {
+    margin-bottom: 8px;
+    font-size: 12px;
+    line-height: 1.6;
+    color: var(--text-sub);
+}
+
+.info-item.copyright p:first-child {
+    margin-top: 0;
+}
+
+.info-item.copyright p:last-child {
+    margin-bottom: 0;
+}
+
+.info-item.copyright strong {
+    color: var(--text-main);
+    font-size: 13px;
+}
+
+.info-item.copyright a {
+    color: var(--primary-color);
+    text-decoration: none;
+}
+
+.info-item.copyright a:hover {
+    text-decoration: underline;
 }
 
 .setting-item label {
@@ -317,10 +387,33 @@ footer {
     font-size: 16px;
     padding: 4px;
     border-radius: 4px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
 }
 
 .icon-btn:hover {
     background: #f0f0f0;
+}
+
+.close-btn {
+    /* 图片按钮，不需要设置 color */
+}
+
+.close-btn:hover {
+    background: rgba(251, 119, 1, 0.1);
+}
+
+.close-btn .icon-img {
+    width: 16px;
+    height: 16px;
+}
+
+.icon-img {
+    width: 16px;
+    height: 16px;
+    display: block;
+    object-fit: contain;
 }
 
 .badge {

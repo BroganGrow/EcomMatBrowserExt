@@ -10,21 +10,55 @@
     <header>
         <div class="header-main">
             <h1>
-                <img src="icon/icon48.png" alt="选品素材管理图标" class="app-logo">
+                <img src="icon/icon_logo.png" alt="选品素材管理图标" class="app-logo">
                 选品素材管理
             </h1>
             <div class="header-right">
-                <button id="settingsBtn" class="icon-btn" title="设置">⚙️</button>
+                <button id="infoBtn" class="icon-btn" title="关于">
+                    <img src="icon/info4.png" alt="关于" class="icon-img">
+                </button>
+                <button id="settingsBtn" class="icon-btn" title="设置">
+                    <img src="icon/settings.png" alt="设置" class="icon-img">
+                </button>
             </div>
         </div>
     </header>
+
+    <!-- 信息面板 (默认隐藏) -->
+    <div id="infoPanel" class="settings-panel hidden">
+        <div class="card settings-card">
+            <div class="card-header">
+                <h3>关于</h3>
+                <button id="closeInfoBtn" class="icon-btn close-btn" title="关闭">
+                    <img src="icon/exit2.png" alt="关闭" class="icon-img">
+                </button>
+            </div>
+            <div class="info-content">
+                <div class="info-item">
+                    <label>作者：</label>
+                    <span>黄碧冠</span>
+                </div>
+                <div class="info-item">
+                    <label>邮箱：</label>
+                    <span>1057234389@qq.com</span>
+                </div>
+                <div class="info-item copyright">
+                    <p><strong>版权声明</strong></p>
+                    <p>本软件受版权保护。未经作者书面授权，不得用于商业用途。</p>
+                    <p>如需商业使用或授权，请联系作者：<a href="mailto:1057234389@qq.com">1057234389@qq.com</a></p>
+                </div>
+            </div>
+        </div>
+    </div>
 
     <!-- 设置面板 (默认隐藏) -->
     <div id="settingsPanel" class="settings-panel hidden">
         <div class="card settings-card">
             <div class="card-header">
                 <h3>下载设置</h3>
-                <button id="closeSettingsBtn" class="icon-btn" title="关闭">✖️</button>
+                <button id="closeSettingsBtn" class="icon-btn close-btn" title="关闭">
+                    <img src="icon/exit2.png" alt="关闭" class="icon-img">
+                </button>
             </div>
             <div class="setting-item">
                 <label for="folderName">保存路径 (在浏览器默认下载文件夹下):</label>

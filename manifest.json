@@ -3,6 +3,7 @@
   "name": "选品素材管理",
   "version": "1.0.0",
   "description": "Temu商品图片批量下载、打包工具",
+  "author": "黄碧冠 <1057234389@qq.com>",
   "permissions": [
     "activeTab",
     "downloads",

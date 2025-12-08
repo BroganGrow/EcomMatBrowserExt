@@ -1,4 +1,12 @@
-// content.js - Temu Product Scraper
+/**
+ * content.js - Temu Product Scraper
+ * 
+ * @author 黄碧冠
+ * @email 1057234389@qq.com
+ * @copyright 版权所有，未经授权不得用于商业用途
+ * 
+ * 如需商业使用或授权，请联系作者：1057234389@qq.com
+ */
 
 // Configuration
 const CONFIG = {

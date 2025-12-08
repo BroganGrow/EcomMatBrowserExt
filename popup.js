@@ -1,3 +1,13 @@
+/**
+ * 选品素材管理 - 浏览器扩展
+ * 
+ * @author 黄碧冠
+ * @email 1057234389@qq.com
+ * @copyright 版权所有，未经授权不得用于商业用途
+ * 
+ * 如需商业使用或授权，请联系作者：1057234389@qq.com
+ */
+
 // State
 let productInfo = null;
 let selectedImages = new Set();
@@ -18,6 +28,9 @@ const elements = {
     saveTitleBtn: document.getElementById('saveTitleBtn'),
     saveAsToggle: document.getElementById('saveAsToggle'),
     filenameTemplate: document.getElementById('filenameTemplate'),
+    infoBtn: document.getElementById('infoBtn'),
+    infoPanel: document.getElementById('infoPanel'),
+    closeInfoBtn: document.getElementById('closeInfoBtn'),
     settingsBtn: document.getElementById('settingsBtn'),
     settingsPanel: document.getElementById('settingsPanel'),
     closeSettingsBtn: document.getElementById('closeSettingsBtn')
@@ -232,6 +245,20 @@ function setupEventListeners() {
 
     elements.saveTitleBtn.addEventListener('click', copyTitleToClipboard);
 
+    if (elements.infoBtn) {
+        elements.infoBtn.addEventListener('click', toggleInfo);
+    }
+    if (elements.closeInfoBtn) {
+        elements.closeInfoBtn.addEventListener('click', toggleInfo);
+    }
+    if (elements.infoPanel) {
+        elements.infoPanel.addEventListener('click', (e) => {
+            if (e.target === elements.infoPanel) {
+                toggleInfo();
+            }
+        });
+    }
+
     if (elements.settingsBtn) {
         elements.settingsBtn.addEventListener('click', toggleSettings);
     }
@@ -250,6 +277,12 @@ function setupEventListeners() {
 function toggleSettings() {
     if (elements.settingsPanel) {
         elements.settingsPanel.classList.toggle('hidden');
+    }
+}
+
+function toggleInfo() {
+    if (elements.infoPanel) {
+        elements.infoPanel.classList.toggle('hidden');
     }
 }
 
