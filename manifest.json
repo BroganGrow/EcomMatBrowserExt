@@ -1,6 +1,6 @@
 {
   "manifest_version": 3,
-  "name": "Temu素材管理",
+  "name": "选品素材管理",
   "version": "1.0.0",
   "description": "Temu商品图片批量下载、打包工具",
   "permissions": [
