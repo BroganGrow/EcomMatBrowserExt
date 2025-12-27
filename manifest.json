@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "选品素材管理",
   "version": "1.0.0",
-  "description": "Temu商品图片批量下载、打包工具",
+  "description": "Temu和Amazon商品图片批量下载、打包工具",
   "author": "黄碧冠 <1057234389@qq.com>",
   "permissions": [
     "activeTab",
@@ -11,7 +11,19 @@
   ],
   "host_permissions": [
     "https://www.temu.com/*",
-    "https://img.kwcdn.com/*"
+    "https://img.kwcdn.com/*",
+    "https://www.amazon.com/*",
+    "https://www.amazon.cn/*",
+    "https://www.amazon.co.uk/*",
+    "https://www.amazon.de/*",
+    "https://www.amazon.fr/*",
+    "https://www.amazon.it/*",
+    "https://www.amazon.es/*",
+    "https://www.amazon.jp/*",
+    "https://www.amazon.ca/*",
+    "https://www.amazon.com.au/*",
+    "https://www.amazon.in/*",
+    "https://m.media-amazon.com/*"
   ],
   "action": {
     "default_popup": "popup.html",
@@ -23,7 +35,20 @@
   },
   "content_scripts": [
     {
-      "matches": ["https://www.temu.com/*"],
+      "matches": [
+        "https://www.temu.com/*",
+        "https://www.amazon.com/*",
+        "https://www.amazon.cn/*",
+        "https://www.amazon.co.uk/*",
+        "https://www.amazon.de/*",
+        "https://www.amazon.fr/*",
+        "https://www.amazon.it/*",
+        "https://www.amazon.es/*",
+        "https://www.amazon.jp/*",
+        "https://www.amazon.ca/*",
+        "https://www.amazon.com.au/*",
+        "https://www.amazon.in/*"
+      ],
       "js": ["content.js"],
       "run_at": "document_idle"
     }

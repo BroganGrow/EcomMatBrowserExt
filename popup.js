@@ -103,22 +103,34 @@ async function initProductData() {
     try {
         const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
         
-        if (!tab.url || !tab.url.includes('temu.com')) {
-            renderError('请在Temu商品详情页内使用');
+        if (!tab.url || (!tab.url.includes('temu.com') && !tab.url.includes('amazon.'))) {
+            renderError('请在Temu或Amazon商品详情页内使用');
             return;
         }
 
         chrome.tabs.sendMessage(tab.id, { action: 'getProductInfo' }, (response) => {
             if (chrome.runtime.lastError) {
-                renderError('请刷新页面后重试');
+                const errorMsg = chrome.runtime.lastError.message;
+                console.error('[TemuTools Popup] 消息发送失败:', errorMsg);
+                console.error('[TemuTools Popup] Tab ID:', tab.id);
+                console.error('[TemuTools Popup] Tab URL:', tab.url);
+                
+                // 更详细的错误提示
+                if (errorMsg.includes('Receiving end does not exist')) {
+                    renderError('内容脚本未加载，请刷新页面后重试');
+                } else {
+                    renderError('请刷新页面后重试: ' + errorMsg);
+                }
                 return;
             }
 
             if (response) {
+                console.log('[TemuTools Popup] 收到响应:', response);
                 productInfo = response;
                 renderProductInfo();
                 renderImages();
             } else {
+                console.warn('[TemuTools Popup] 响应为空');
                 renderError('未找到商品信息');
             }
         });
