@@ -36,32 +36,47 @@ header {
     z-index: 100;
 }
 
-/* Platform Badge */
+.header-main {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    position: relative;
+    /* 为平台标识绝对居中提供参考 */
+    min-height: 40px;
+}
+
+.header-left {
+    display: flex;
+    align-items: center;
+    z-index: 10;
+}
+
+.header-right {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    z-index: 10;
+}
+
+/* Platform Badge - Absolutely Centered in Header Line */
 .platform-badge {
-    text-align: center;
-    padding: 6px 0;
-    font-size: 12px;
-    font-weight: 800;
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+    padding: 2px 8px;
+    font-size: 11px;
+    font-weight: 900;
     text-transform: uppercase;
-    letter-spacing: 1.5px;
-    background: #fff;
-    border-bottom: 2px solid #f0f0f0;
+    letter-spacing: 1px;
+    border-radius: 4px;
     display: flex;
     justify-content: center;
     align-items: center;
-    animation: fadeIn 0.3s ease-out;
-}
-
-@keyframes fadeIn {
-    from {
-        opacity: 0;
-        transform: translateY(-5px);
-    }
-
-    to {
-        opacity: 1;
-        transform: translateY(0);
-    }
+    background: #f0f0f0;
+    border: 1px solid transparent;
+    pointer-events: none;
+    /* 确保不影响标题和按钮的点击 */
+    white-space: nowrap;
 }
 
 .platform-badge.hidden {
@@ -70,14 +85,14 @@ header {
 
 .platform-amazon {
     color: #ff9900;
-    /* Amazon Orange */
-    background: rgba(255, 153, 0, 0.05);
+    background: #fff9f0;
+    border-color: #ffe8cc;
 }
 
 .platform-temu {
     color: #f05b29;
-    /* Temu Orange-Red */
-    background: rgba(240, 91, 41, 0.05);
+    background: #fff8f5;
+    border-color: #ffd8cc;
 }
 
 #appVersion {
@@ -88,18 +103,6 @@ header {
     padding: 2px 8px;
     border-radius: 4px;
     font-size: 12px;
-}
-
-.header-main {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-}
-
-.header-right {
-    display: flex;
-    align-items: center;
-    gap: 8px;
 }
 
 h1 {
@@ -166,6 +169,8 @@ main {
     margin-bottom: 4px;
     display: -webkit-box;
     -webkit-line-clamp: 2;
+    line-clamp: 2;
+    /* 标准属性实现兼容性 */
     -webkit-box-orient: vertical;
     overflow: hidden;
 }
@@ -461,9 +466,7 @@ footer {
     background: #f0f0f0;
 }
 
-.close-btn {
-    /* 图片按钮，不需要设置 color */
-}
+/* 保持样式表整洁 */
 
 .close-btn:hover {
     background: rgba(251, 119, 1, 0.1);

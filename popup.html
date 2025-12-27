@@ -11,10 +11,18 @@
 <body>
     <header>
         <div class="header-main">
-            <h1>
-                <img src="icon/icon_logo.png" alt="选品素材管理图标" class="app-logo">
-                选品素材管理
-            </h1>
+            <div class="header-left">
+                <h1>
+                    <img src="icon/icon_logo.png" alt="选品素材管理图标" class="app-logo">
+                    选品素材管理
+                </h1>
+            </div>
+
+            <!-- 平台显示区域 (现在在同行居中) -->
+            <div id="platformBadge" class="platform-badge hidden">
+                <span id="platformName">Unknown</span>
+            </div>
+
             <div class="header-right">
                 <button id="infoBtn" class="icon-btn" title="关于">
                     <img src="icon/info4.png" alt="关于" class="icon-img">
@@ -26,10 +34,6 @@
         </div>
     </header>
 
-    <!-- 平台显示区域 -->
-    <div id="platformBadge" class="platform-badge hidden">
-        <span id="platformName">Unknown</span>
-    </div>
 
     <!-- 信息面板 (默认隐藏) -->
     <div id="infoPanel" class="settings-panel hidden">
