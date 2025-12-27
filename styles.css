@@ -1,5 +1,6 @@
 :root {
-    --primary-color: #f05b29; /* Temu Orange */
+    --primary-color: #f05b29;
+    /* Temu Orange */
     --primary-hover: #d64a1c;
     --bg-color: #f5f7fa;
     --card-bg: #ffffff;
@@ -7,7 +8,7 @@
     --text-sub: #666666;
     --border-color: #e1e4e8;
     --radius: 8px;
-    --shadow: 0 2px 4px rgba(0,0,0,0.05);
+    --shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
 }
 
 * {
@@ -33,6 +34,60 @@ header {
     position: sticky;
     top: 0;
     z-index: 100;
+}
+
+/* Platform Badge */
+.platform-badge {
+    text-align: center;
+    padding: 6px 0;
+    font-size: 12px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+    background: #fff;
+    border-bottom: 2px solid #f0f0f0;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    animation: fadeIn 0.3s ease-out;
+}
+
+@keyframes fadeIn {
+    from {
+        opacity: 0;
+        transform: translateY(-5px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.platform-badge.hidden {
+    display: none;
+}
+
+.platform-amazon {
+    color: #ff9900;
+    /* Amazon Orange */
+    background: rgba(255, 153, 0, 0.05);
+}
+
+.platform-temu {
+    color: #f05b29;
+    /* Temu Orange-Red */
+    background: rgba(240, 91, 41, 0.05);
+}
+
+#appVersion {
+    font-family: inherit;
+    font-weight: bold;
+    color: var(--text-main);
+    background: #f0f0f0;
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-size: 12px;
 }
 
 .header-main {
@@ -72,7 +127,8 @@ h1 {
 /* Main Content */
 main {
     padding: 12px;
-    padding-bottom: 80px; /* Space for footer */
+    padding-bottom: 80px;
+    /* Space for footer */
 }
 
 .card {
@@ -129,7 +185,7 @@ main {
     left: 0;
     right: 0;
     bottom: 0;
-    background: rgba(0,0,0,0.5);
+    background: rgba(0, 0, 0, 0.5);
     z-index: 200;
     display: flex;
     align-items: flex-start;
@@ -147,13 +203,20 @@ main {
 .settings-panel .settings-card {
     width: 90%;
     max-width: 360px;
-    box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
     animation: slideDown 0.2s ease-out;
 }
 
 @keyframes slideDown {
-    from { transform: translateY(-20px); opacity: 0; }
-    to { transform: translateY(0); opacity: 1; }
+    from {
+        transform: translateY(-20px);
+        opacity: 0;
+    }
+
+    to {
+        transform: translateY(0);
+        opacity: 1;
+    }
 }
 
 .setting-item {
@@ -370,6 +433,8 @@ footer {
 }
 
 .btn-secondary {
+    display: none;
+    /* 默认隐藏，由设置控制 */
     background: #fff;
     border: 1px solid var(--border-color);
     color: var(--text-main);
@@ -466,14 +531,20 @@ footer {
 }
 
 @keyframes spin {
-    0% { transform: rotate(0deg); }
-    100% { transform: rotate(360deg); }
+    0% {
+        transform: rotate(0deg);
+    }
+
+    100% {
+        transform: rotate(360deg);
+    }
 }
 
 /* Custom Scrollbar */
 ::-webkit-scrollbar {
     width: 6px;
 }
+
 ::-webkit-scrollbar-thumb {
     background: #ccc;
     border-radius: 3px;

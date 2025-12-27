@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "选品素材管理",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Temu和Amazon商品图片批量下载、打包工具",
   "author": "黄碧冠 <1057234389@qq.com>",
   "permissions": [

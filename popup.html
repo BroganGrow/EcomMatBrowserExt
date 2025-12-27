@@ -1,11 +1,13 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>选品素材管理</title>
     <link rel="stylesheet" href="styles.css">
 </head>
+
 <body>
     <header>
         <div class="header-main">
@@ -24,6 +26,11 @@
         </div>
     </header>
 
+    <!-- 平台显示区域 -->
+    <div id="platformBadge" class="platform-badge hidden">
+        <span id="platformName">Unknown</span>
+    </div>
+
     <!-- 信息面板 (默认隐藏) -->
     <div id="infoPanel" class="settings-panel hidden">
         <div class="card settings-card">
@@ -34,6 +41,10 @@
                 </button>
             </div>
             <div class="info-content">
+                <div class="info-item">
+                    <label>版本：</label>
+                    <span id="appVersion">加载中...</span>
+                </div>
                 <div class="info-item">
                     <label>作者：</label>
                     <span>黄碧冠</span>
@@ -81,6 +92,13 @@
                 </label>
                 <p class="hint">应用于单独下载和打包下载</p>
             </div>
+            <div class="setting-item">
+                <label class="checkbox-wrapper" for="showIndividualDownload">
+                    <input type="checkbox" id="showIndividualDownload">
+                    <span>显示"单独下载"按钮</span>
+                </label>
+                <p class="hint">默认隐藏，打包下载更方便</p>
+            </div>
         </div>
     </div>
 
@@ -113,7 +131,7 @@
                     </label>
                 </div>
             </div>
-            
+
             <div id="imageList" class="image-grid">
                 <!-- 图片列表将在这里生成 -->
                 <div class="empty-state">等待加载...</div>
@@ -138,4 +156,5 @@
     <script src="jszip.min.js"></script>
     <script src="popup.js"></script>
 </body>
+
 </html>

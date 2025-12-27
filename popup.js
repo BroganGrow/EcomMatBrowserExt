@@ -34,7 +34,11 @@ const elements = {
     closeInfoBtn: document.getElementById('closeInfoBtn'),
     settingsBtn: document.getElementById('settingsBtn'),
     settingsPanel: document.getElementById('settingsPanel'),
-    closeSettingsBtn: document.getElementById('closeSettingsBtn')
+    closeSettingsBtn: document.getElementById('closeSettingsBtn'),
+    platformBadge: document.getElementById('platformBadge'),
+    platformName: document.getElementById('platformName'),
+    appVersion: document.getElementById('appVersion'),
+    showIndividualDownload: document.getElementById('showIndividualDownload')
 };
 
 // Hover preview
@@ -53,13 +57,14 @@ let isPreviewVisible = false;  // 预览是否可见
 // Initialize
 document.addEventListener('DOMContentLoaded', async () => {
     loadSettings();
+    loadVersion();
     await initProductData();
     setupEventListeners();
 });
 
 // Settings Management
 function loadSettings() {
-    chrome.storage.local.get(['folderName', 'saveAsEnabled', 'filenameTemplate'], (result) => {
+    chrome.storage.local.get(['folderName', 'saveAsEnabled', 'filenameTemplate', 'showIndividualDownload'], (result) => {
         if (result.folderName) {
             elements.folderName.value = result.folderName;
             elements.previewPath.textContent = result.folderName;
@@ -71,7 +76,24 @@ function loadSettings() {
         if (elements.saveAsToggle) {
             elements.saveAsToggle.checked = saveAsEnabled;
         }
+        // 加载单独下载按钮显示设置
+        const showIndividual = Boolean(result.showIndividualDownload);
+        if (elements.showIndividualDownload) {
+            elements.showIndividualDownload.checked = showIndividual;
+        }
+        // 根据设置显示/隐藏单独下载按钮
+        if (elements.downloadBtn) {
+            elements.downloadBtn.style.display = showIndividual ? 'flex' : 'none';
+        }
     });
+}
+
+// Load version from manifest
+function loadVersion() {
+    const manifestData = chrome.runtime.getManifest();
+    if (elements.appVersion) {
+        elements.appVersion.textContent = `v${manifestData.version}`;
+    }
 }
 
 function saveSettings() {
@@ -131,6 +153,8 @@ async function initProductData() {
                 // 检测平台
                 currentPlatform = tab.url.includes('amazon.') ? 'Amazon' : (tab.url.includes('temu.com') ? 'Temu' : 'Unknown');
                 console.log('[TemuTools Popup] 当前平台:', currentPlatform);
+                // 更新平台显示
+                updatePlatformBadge();
                 renderProductInfo();
                 renderImages();
             } else {
@@ -140,6 +164,21 @@ async function initProductData() {
         });
     } catch (error) {
         renderError(error.message);
+    }
+}
+
+// Update platform badge display
+function updatePlatformBadge() {
+    if (elements.platformBadge && elements.platformName) {
+        if (currentPlatform !== 'Unknown') {
+            elements.platformName.textContent = currentPlatform;
+            elements.platformBadge.classList.remove('hidden');
+            // 添加平台特定的样式类
+            elements.platformBadge.classList.remove('platform-amazon', 'platform-temu');
+            elements.platformBadge.classList.add(`platform-${currentPlatform.toLowerCase()}`);
+        } else {
+            elements.platformBadge.classList.add('hidden');
+        }
     }
 }
 
@@ -235,6 +274,16 @@ function setupEventListeners() {
     if (elements.saveAsToggle) {
         elements.saveAsToggle.addEventListener('change', (e) => {
             chrome.storage.local.set({ saveAsEnabled: e.target.checked });
+        });
+    }
+    if (elements.showIndividualDownload) {
+        elements.showIndividualDownload.addEventListener('change', (e) => {
+            const showIndividual = e.target.checked;
+            chrome.storage.local.set({ showIndividualDownload: showIndividual });
+            // 立即更新按钮显示状态
+            if (elements.downloadBtn) {
+                elements.downloadBtn.style.display = showIndividual ? 'flex' : 'none';
+            }
         });
     }
 
