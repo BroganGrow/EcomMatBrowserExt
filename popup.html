@@ -9,6 +9,25 @@
 </head>
 
 <body>
+    <!-- 全局加载遮罩 -->
+    <div id="globalLoading" class="loading-overlay">
+        <div id="loadingContent" class="loading-content">
+            <div class="loading-spinner-large"></div>
+            <p>正在获取商品详情...</p>
+        </div>
+        <div id="errorContent" class="error-overlay-content hidden">
+            <div class="error-vignette">
+                <span class="error-emoji">⚠️</span>
+                <h2 id="errorTitle">加载失败</h2>
+                <p id="errorMessage">无法连接到内容脚本</p>
+                <div class="error-actions">
+                    <button id="reloadTabBtn" class="btn btn-primary">刷新网页并重试</button>
+                    <button id="retryPopupBtn" class="btn btn-secondary">仅重试插件</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <header>
         <div class="header-main">
             <div class="header-left">
@@ -107,7 +126,7 @@
         </div>
     </div>
 
-    <main>
+    <main class="hidden">
         <!-- 商品信息卡片 -->
         <div class="card product-card">
             <div id="productInfo" class="product-info">
@@ -140,7 +159,7 @@
         </div>
     </main>
 
-    <footer>
+    <footer class="hidden">
         <div class="footer-actions">
             <button id="downloadBtn" class="btn btn-secondary">
                 <span class="icon">⬇️</span>

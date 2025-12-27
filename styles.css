@@ -215,6 +215,46 @@ main {
 /* Product Info */
 .product-info {
     padding: 12px;
+    min-height: 80px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+}
+
+/* Error View Styles */
+.error-view {
+    text-align: center;
+    padding: 20px 10px;
+    animation: fadeIn 0.3s ease-out;
+}
+
+.error-icon {
+    font-size: 32px;
+    margin-bottom: 12px;
+    display: block;
+}
+
+.error-view p {
+    color: #e53e3e;
+    font-size: 13px;
+    margin-bottom: 16px;
+    line-height: 1.5;
+}
+
+.btn-retry {
+    padding: 6px 16px;
+    background: #f7fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 6px;
+    color: var(--text-main);
+    font-size: 12px;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+
+.btn-retry:hover {
+    background: #edf2f7;
+    border-color: #cbd5e0;
 }
 
 .product-title {
@@ -670,4 +710,117 @@ footer {
 
 .checkbox-wrapper input {
     cursor: pointer;
+}
+
+/* Global Loading & Error Overlays */
+.loading-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: rgba(255, 255, 255, 0.85);
+    /* 稍微增加不透明度 */
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    z-index: 1000;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    transition: opacity 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.loading-overlay.fade-out {
+    opacity: 0;
+    pointer-events: none;
+}
+
+.loading-content {
+    text-align: center;
+    transition: all 0.3s ease;
+}
+
+.loading-content.hidden {
+    display: none;
+}
+
+/* Fullscreen Error View */
+.error-overlay-content {
+    text-align: center;
+    padding: 30px;
+    max-width: 320px;
+    animation: content-fadeIn 0.5s ease-out;
+}
+
+.error-overlay-content.hidden {
+    display: none;
+}
+
+.error-emoji {
+    font-size: 56px;
+    display: block;
+    margin-bottom: 20px;
+}
+
+.error-overlay-content h2 {
+    font-size: 20px;
+    color: var(--text-main);
+    margin-bottom: 12px;
+}
+
+.error-overlay-content p {
+    color: #e53e3e;
+    font-size: 14px;
+    margin-bottom: 24px;
+    line-height: 1.6;
+}
+
+.error-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.error-actions .btn {
+    width: 100%;
+    justify-content: center;
+}
+
+/* Utility to hide business UI */
+main.hidden,
+footer.hidden {
+    display: none !important;
+}
+
+.loading-spinner-large {
+    width: 44px;
+    height: 44px;
+    border: 3px solid #f0f0f0;
+    border-top: 3px solid var(--primary-color);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+    margin: 0 auto;
+}
+
+@keyframes content-fadeIn {
+    from {
+        transform: scale(0.95);
+        opacity: 0;
+    }
+
+    to {
+        transform: scale(1);
+        opacity: 1;
+    }
+}
+
+@keyframes spin {
+    0% {
+        transform: rotate(0deg);
+    }
+
+    100% {
+        transform: rotate(360deg);
+    }
 }

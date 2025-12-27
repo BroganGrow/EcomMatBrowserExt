@@ -36,7 +36,15 @@ const elements = {
     platformBadge: document.getElementById('platformBadge'),
     platformName: document.getElementById('platformName'),
     appVersion: document.getElementById('appVersion'),
-    showIndividualDownload: document.getElementById('showIndividualDownload')
+    showIndividualDownload: document.getElementById('showIndividualDownload'),
+    globalLoading: document.getElementById('globalLoading'),
+    loadingContent: document.getElementById('loadingContent'),
+    errorContent: document.getElementById('errorContent'),
+    errorMessage: document.getElementById('errorMessage'),
+    reloadTabBtn: document.getElementById('reloadTabBtn'),
+    retryPopupBtn: document.getElementById('retryPopupBtn'),
+    main: document.querySelector('main'),
+    footer: document.querySelector('footer')
 };
 
 // Hover preview
@@ -118,50 +126,136 @@ function formatFilename(template, index, title, id = '') {
     return name.replace(/[<>:"/\\|?*]/g, '_').substring(0, 100); // Limit length
 }
 
-
 // Data Initialization
 async function initProductData() {
+    // 每次开始时先显示加载中状态
+    if (elements.loadingContent) {
+        elements.loadingContent.classList.remove('hidden');
+        const statusText = elements.loadingContent.querySelector('p');
+        if (statusText) statusText.textContent = '正在获取商品详情...';
+    }
+    if (elements.errorContent) elements.errorContent.classList.add('hidden');
+    if (elements.globalLoading) elements.globalLoading.classList.remove('fade-out');
+
     try {
         const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
 
         if (!tab.url || (!tab.url.includes('temu.com') && !tab.url.includes('amazon.'))) {
-            renderError('请在Temu或Amazon商品详情页内使用');
+            renderError('请在 Temu 或 Amazon 商品详情页内使用');
             return;
         }
 
-        chrome.tabs.sendMessage(tab.id, { action: 'getProductInfo' }, (response) => {
+        // 尝试发送消息前先检查是否已加载内容脚本 (心跳探测)
+        chrome.tabs.sendMessage(tab.id, { action: 'getProductInfo' }, async (response) => {
             if (chrome.runtime.lastError) {
                 const errorMsg = chrome.runtime.lastError.message;
-                console.error('[TemuTools Popup] 消息发送失败:', errorMsg);
-                console.error('[TemuTools Popup] Tab ID:', tab.id);
-                console.error('[TemuTools Popup] Tab URL:', tab.url);
+                console.warn('[TemuTools] 初始探测失败:', errorMsg);
 
-                // 更详细的错误提示
-                if (errorMsg.includes('Receiving end does not exist')) {
-                    renderError('内容脚本未加载，请刷新页面后重试');
+                // 如果是脚本未激活
+                if (errorMsg.includes('Receiving end does not exist') || errorMsg.includes('Could not establish connection')) {
+                    const statusText = elements.loadingContent?.querySelector('p');
+                    if (statusText) statusText.textContent = '正在加载中...';
+
+                    const success = await injectContentScript(tab.id);
+                    if (success) {
+                        // 给脚本一点初始化时间，然后最后一次尝试获取数据
+                        setTimeout(() => {
+                            chrome.tabs.sendMessage(tab.id, { action: 'getProductInfo' }, (finalResponse) => {
+                                if (finalResponse) {
+                                    handleSuccessfulResponse(finalResponse, tab.url);
+                                } else {
+                                    renderError('自愈成功但未能提取数据，请尝试手动刷新网页');
+                                }
+                            });
+                        }, 500);
+                        return;
+                    }
+                    // injectContentScript 内部已处理 renderError
                 } else {
-                    renderError('请刷新页面后重试: ' + errorMsg);
+                    renderError('连接异常: ' + errorMsg);
                 }
                 return;
             }
 
             if (response) {
-                console.log('[TemuTools Popup] 收到响应:', response);
-                productInfo = response;
-                // 检测平台
-                currentPlatform = tab.url.includes('amazon.') ? 'Amazon' : (tab.url.includes('temu.com') ? 'Temu' : 'Unknown');
-                console.log('[TemuTools Popup] 当前平台:', currentPlatform);
-                // 更新平台显示
-                updatePlatformBadge();
-                renderProductInfo();
-                renderImages();
+                handleSuccessfulResponse(response, tab.url);
             } else {
-                console.warn('[TemuTools Popup] 响应为空');
-                renderError('未找到商品信息');
+                renderError('未找到商品信息，建议刷新页面后重试');
             }
         });
     } catch (error) {
-        renderError(error.message);
+        renderError('初始化失败: ' + error.message);
+    }
+}
+
+function handleSuccessfulResponse(response, url) {
+    productInfo = response;
+    currentPlatform = url.includes('amazon.') ? 'Amazon' : (url.includes('temu.com') ? 'Temu' : 'Unknown');
+    updatePlatformBadge();
+    renderProductInfo();
+    renderImages();
+    showMainContent();
+}
+
+// 动态注入内容脚本
+async function injectContentScript(tabId) {
+    try {
+        if (!chrome.scripting) {
+            throw new Error('插件缺少 "scripting" 权限，请在管理页刷新扩展程序');
+        }
+
+        await chrome.scripting.executeScript({
+            target: { tabId: tabId },
+            files: ['content.js']
+        });
+        console.log('[TemuTools] 脚本注入成功');
+        return true;
+    } catch (err) {
+        console.error('[TemuTools] 脚本注入失败:', err);
+        let userMsg = '激活失败';
+        if (err.message.includes('scripting')) {
+            userMsg = '权限缺失：请在“管理扩展程序”页点击刷新图标以应用更新';
+        } else {
+            userMsg = '激活失败: ' + err.message;
+        }
+        renderError(userMsg);
+        return false;
+    }
+}
+
+function showMainContent() {
+    if (elements.main) elements.main.classList.remove('hidden');
+    if (elements.footer) elements.footer.classList.remove('hidden');
+    hideLoading();
+}
+
+function hideLoading() {
+    if (elements.globalLoading) {
+        elements.globalLoading.classList.add('fade-out');
+    }
+}
+
+function renderError(msg) {
+    if (elements.loadingContent) elements.loadingContent.classList.add('hidden');
+    if (elements.errorContent) {
+        elements.errorContent.classList.remove('hidden');
+        if (elements.errorMessage) {
+            elements.errorMessage.textContent = msg;
+            elements.errorMessage.style.color = '#e53e3e';
+        }
+    }
+    // 隐藏主界面，确保全屏都是错误页
+    if (elements.main) elements.main.classList.add('hidden');
+    if (elements.footer) elements.footer.classList.add('hidden');
+}
+
+async function reloadTab() {
+    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    if (tab?.id) {
+        chrome.tabs.reload(tab.id, () => {
+            // 刷新网页后，等待稍长时间确保页面加载，然后尝试一次自愈
+            setTimeout(() => initProductData(), 1500);
+        });
     }
 }
 
@@ -282,11 +376,6 @@ function renderImages() {
     updateActionButtons();
 }
 
-function renderError(msg) {
-    elements.productInfo.innerHTML = `<p style="color: red;">${msg}</p>`;
-    elements.downloadBtn.disabled = true;
-    elements.packBtn.disabled = true;
-}
 
 // Event Handlers
 function setupEventListeners() {
@@ -324,7 +413,9 @@ function setupEventListeners() {
     elements.downloadBtn.addEventListener('click', downloadIndividual);
     elements.packBtn.addEventListener('click', downloadPacked);
 
-    elements.packBtn.addEventListener('click', downloadPacked);
+    // 绑定全屏错误页按钮
+    if (elements.reloadTabBtn) elements.reloadTabBtn.addEventListener('click', reloadTab);
+    if (elements.retryPopupBtn) elements.retryPopupBtn.addEventListener('click', initProductData);
 
     if (elements.infoBtn) {
         elements.infoBtn.addEventListener('click', toggleInfo);
