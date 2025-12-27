@@ -41,8 +41,7 @@ header {
     justify-content: space-between;
     align-items: center;
     position: relative;
-    /* 为平台标识绝对居中提供参考 */
-    min-height: 40px;
+    min-height: 48px;
 }
 
 .header-left {
@@ -58,25 +57,33 @@ header {
     z-index: 10;
 }
 
-/* Platform Badge - Absolutely Centered in Header Line */
+/* Platform Badge - Pill Design with Status Dot */
 .platform-badge {
     position: absolute;
     left: 50%;
     transform: translateX(-50%);
-    padding: 2px 8px;
-    font-size: 11px;
-    font-weight: 900;
-    text-transform: uppercase;
-    letter-spacing: 1px;
-    border-radius: 4px;
     display: flex;
-    justify-content: center;
     align-items: center;
-    background: #f0f0f0;
-    border: 1px solid transparent;
+    gap: 6px;
+    padding: 3px 12px;
+    background: #f8fafc;
+    border-radius: 100px;
+    font-size: 11px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 1.2px;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06), inset 0 1px 0 rgba(255, 255, 255, 1);
+    border: 1px solid #e2e8f0;
     pointer-events: none;
-    /* 确保不影响标题和按钮的点击 */
     white-space: nowrap;
+    transition: all 0.3s ease;
+}
+
+.status-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: #ccc;
 }
 
 .platform-badge.hidden {
@@ -85,14 +92,60 @@ header {
 
 .platform-amazon {
     color: #ff9900;
-    background: #fff9f0;
-    border-color: #ffe8cc;
+    background: #fffbef;
+    border-color: #ff990033;
+}
+
+.platform-amazon .status-dot {
+    background: #ff9900;
+    box-shadow: 0 0 5px #ff990066;
+    animation: pulse-orange 2s infinite;
 }
 
 .platform-temu {
     color: #f05b29;
-    background: #fff8f5;
-    border-color: #ffd8cc;
+    background: #fff5f2;
+    border-color: #f05b2933;
+}
+
+.platform-temu .status-dot {
+    background: #f05b29;
+    box-shadow: 0 0 5px #f05b2966;
+    animation: pulse-red 2s infinite;
+}
+
+@keyframes pulse-orange {
+    0% {
+        transform: scale(0.95);
+        box-shadow: 0 0 0 0 rgba(255, 153, 0, 0.4);
+    }
+
+    70% {
+        transform: scale(1);
+        box-shadow: 0 0 0 4px rgba(255, 153, 0, 0);
+    }
+
+    100% {
+        transform: scale(0.95);
+        box-shadow: 0 0 0 0 rgba(255, 153, 0, 0);
+    }
+}
+
+@keyframes pulse-red {
+    0% {
+        transform: scale(0.95);
+        box-shadow: 0 0 0 0 rgba(240, 91, 41, 0.4);
+    }
+
+    70% {
+        transform: scale(1);
+        box-shadow: 0 0 0 4px rgba(240, 91, 41, 0);
+    }
+
+    100% {
+        transform: scale(0.95);
+        box-shadow: 0 0 0 0 rgba(240, 91, 41, 0);
+    }
 }
 
 #appVersion {
@@ -175,12 +228,41 @@ main {
     overflow: hidden;
 }
 
+.product-url-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+}
+
 .product-url {
     font-size: 12px;
     color: var(--text-sub);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+    flex: 1;
+}
+
+.product-actions {
+    display: flex;
+    gap: 4px;
+}
+
+.icon-btn-small {
+    background: none;
+    border: none;
+    cursor: pointer;
+    padding: 4px;
+    border-radius: 4px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: background 0.2s;
+}
+
+.icon-btn-small:hover {
+    background: rgba(0, 0, 0, 0.05);
 }
 
 /* Settings */

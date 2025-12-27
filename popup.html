@@ -20,6 +20,7 @@
 
             <!-- 平台显示区域 (现在在同行居中) -->
             <div id="platformBadge" class="platform-badge hidden">
+                <span class="status-dot"></span>
                 <span id="platformName">Unknown</span>
             </div>
 
@@ -109,16 +110,12 @@
     <main>
         <!-- 商品信息卡片 -->
         <div class="card product-card">
-            <div class="card-header">
-                <h3>商品信息</h3>
-                <div class="actions">
-                    <button id="copyLinkBtn" class="icon-btn" title="复制链接">🔗</button>
-                    <button id="saveTitleBtn" class="icon-btn" title="复制标题">📋</button>
-                </div>
-            </div>
             <div id="productInfo" class="product-info">
-                <div class="loading-spinner"></div>
-                <p>正在获取商品信息...</p>
+                <!-- 预加载状态 -->
+                <div class="loading-state">
+                    <div class="loading-spinner"></div>
+                    <p>正在获取商品信息...</p>
+                </div>
             </div>
         </div>
 

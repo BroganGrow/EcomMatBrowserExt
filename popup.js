@@ -25,8 +25,6 @@ const elements = {
     downloadBtn: document.getElementById('downloadBtn'),
     packBtn: document.getElementById('packBtn'),
     status: document.getElementById('status'),
-    copyLinkBtn: document.getElementById('copyLinkBtn'),
-    saveTitleBtn: document.getElementById('saveTitleBtn'),
     saveAsToggle: document.getElementById('saveAsToggle'),
     filenameTemplate: document.getElementById('filenameTemplate'),
     infoBtn: document.getElementById('infoBtn'),
@@ -184,10 +182,35 @@ function updatePlatformBadge() {
 
 // Rendering
 function renderProductInfo() {
+    if (!productInfo) return;
+
     elements.productInfo.innerHTML = `
         <p class="product-title" title="${productInfo.title}">${productInfo.title || '未命名商品'}</p>
-        <p class="product-url">${productInfo.url}</p>
+        <div class="product-url-row">
+            <p class="product-url" title="${productInfo.url}">${productInfo.url}</p>
+            <div class="product-actions">
+                <button id="copyLinkBtn" class="icon-btn-small" title="复制链接">🔗</button>
+                <button id="saveTitleBtn" class="icon-btn-small" title="复制标题">📋</button>
+            </div>
+        </div>
     `;
+
+    // 重新绑定事件监听器 (因为 innerHTML 替换了元素)
+    const copyLinkBtn = document.getElementById('copyLinkBtn');
+    const saveTitleBtn = document.getElementById('saveTitleBtn');
+
+    if (copyLinkBtn) {
+        copyLinkBtn.addEventListener('click', () => {
+            if (productInfo?.url) {
+                navigator.clipboard.writeText(productInfo.url);
+                showStatus('链接已复制', 'success');
+            }
+        });
+    }
+
+    if (saveTitleBtn) {
+        saveTitleBtn.addEventListener('click', copyTitleToClipboard);
+    }
 }
 
 function renderImages() {
@@ -301,14 +324,7 @@ function setupEventListeners() {
     elements.downloadBtn.addEventListener('click', downloadIndividual);
     elements.packBtn.addEventListener('click', downloadPacked);
 
-    elements.copyLinkBtn.addEventListener('click', () => {
-        if (productInfo?.url) {
-            navigator.clipboard.writeText(productInfo.url);
-            showStatus('链接已复制', 'success');
-        }
-    });
-
-    elements.saveTitleBtn.addEventListener('click', copyTitleToClipboard);
+    elements.packBtn.addEventListener('click', downloadPacked);
 
     if (elements.infoBtn) {
         elements.infoBtn.addEventListener('click', toggleInfo);
