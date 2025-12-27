@@ -41,7 +41,7 @@ header {
     justify-content: space-between;
     align-items: center;
     position: relative;
-    min-height: 48px;
+    min-height: 30px;
 }
 
 .header-left {
@@ -341,8 +341,6 @@ main {
 
 .info-item.copyright {
     margin-top: 20px;
-    padding-top: 16px;
-    border-top: 2px solid var(--border-color);
 }
 
 .info-item.copyright p {
