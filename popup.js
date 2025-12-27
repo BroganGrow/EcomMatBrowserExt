@@ -127,12 +127,13 @@ function formatFilename(template, index, title, id = '') {
 }
 
 // Data Initialization
-async function initProductData() {
+async function initProductData(retryCount = 0) {
     // 每次开始时先显示加载中状态
     if (elements.loadingContent) {
         elements.loadingContent.classList.remove('hidden');
         const statusText = elements.loadingContent.querySelector('p');
-        if (statusText) statusText.textContent = '正在获取商品详情...';
+        // 遵循用户修改后的文案，保持简洁
+        if (statusText) statusText.textContent = '正在加载中...';
     }
     if (elements.errorContent) elements.errorContent.classList.add('hidden');
     if (elements.globalLoading) elements.globalLoading.classList.remove('fade-out');
@@ -140,7 +141,18 @@ async function initProductData() {
     try {
         const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
 
-        if (!tab.url || (!tab.url.includes('temu.com') && !tab.url.includes('amazon.'))) {
+        // 处理 about:blank 或 正在加载中 的极端情况
+        const isTransientPage = !tab.url || tab.url === 'about:blank';
+        const isTargetSite = tab.url && (tab.url.includes('temu.com') || tab.url.includes('amazon.'));
+
+        if (isTransientPage || (!isTargetSite && retryCount < 20)) {
+            console.log(`[TemuTools] 探测到过渡页面或正在跳转 (Retry: ${retryCount})...`);
+            // 如果是频繁刷新的情况，等待稍后再试，最多重试 5 次（约 1.5 秒）
+            setTimeout(() => initProductData(retryCount + 1), 300);
+            return;
+        }
+
+        if (!isTargetSite) {
             renderError('请在 Temu 或 Amazon 商品详情页内使用');
             return;
         }
