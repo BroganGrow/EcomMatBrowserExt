@@ -11,6 +11,7 @@
 // State
 let productInfo = null;
 let selectedImages = new Set();
+let currentPlatform = 'Unknown'; // 'Amazon' or 'Temu'
 
 // DOM Elements
 const elements = {
@@ -76,12 +77,12 @@ function loadSettings() {
 function saveSettings() {
     const folder = elements.folderName.value.trim() || 'Temu';
     const template = elements.filenameTemplate.value.trim() || '主图{no}';
-    
-    chrome.storage.local.set({ 
+
+    chrome.storage.local.set({
         folderName: folder,
-        filenameTemplate: template 
+        filenameTemplate: template
     });
-    
+
     elements.previewPath.textContent = folder;
     return { folder, template };
 }
@@ -92,7 +93,7 @@ function formatFilename(template, index, title, id = '') {
         .replace('{no}', no)
         .replace('{title}', title)
         .replace('{id}', id);
-    
+
     // Sanitize filename
     return name.replace(/[<>:"/\\|?*]/g, '_').substring(0, 100); // Limit length
 }
@@ -102,7 +103,7 @@ function formatFilename(template, index, title, id = '') {
 async function initProductData() {
     try {
         const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-        
+
         if (!tab.url || (!tab.url.includes('temu.com') && !tab.url.includes('amazon.'))) {
             renderError('请在Temu或Amazon商品详情页内使用');
             return;
@@ -114,7 +115,7 @@ async function initProductData() {
                 console.error('[TemuTools Popup] 消息发送失败:', errorMsg);
                 console.error('[TemuTools Popup] Tab ID:', tab.id);
                 console.error('[TemuTools Popup] Tab URL:', tab.url);
-                
+
                 // 更详细的错误提示
                 if (errorMsg.includes('Receiving end does not exist')) {
                     renderError('内容脚本未加载，请刷新页面后重试');
@@ -127,6 +128,9 @@ async function initProductData() {
             if (response) {
                 console.log('[TemuTools Popup] 收到响应:', response);
                 productInfo = response;
+                // 检测平台
+                currentPlatform = tab.url.includes('amazon.') ? 'Amazon' : (tab.url.includes('temu.com') ? 'Temu' : 'Unknown');
+                console.log('[TemuTools Popup] 当前平台:', currentPlatform);
                 renderProductInfo();
                 renderImages();
             } else {
@@ -149,7 +153,7 @@ function renderProductInfo() {
 
 function renderImages() {
     elements.imageList.innerHTML = '';
-    
+
     if (!productInfo.images || productInfo.images.length === 0) {
         elements.imageList.innerHTML = '<div class="empty-state">未找到图片</div>';
         return;
@@ -162,7 +166,7 @@ function renderImages() {
     imagesWithMeta.forEach((imageData, index) => {
         const url = typeof imageData === 'string' ? imageData : imageData.url;
         const isDuplicate = imageData.isDuplicate || false;
-        
+
         // 非重复图片默认选中
         if (!isDuplicate) {
             selectedImages.add(index);
@@ -172,13 +176,13 @@ function renderImages() {
         div.className = isDuplicate ? 'image-item image-duplicate' : 'image-item';
         div.dataset.imageSrc = url;
         div.dataset.isDuplicate = isDuplicate;
-        
+
         div.innerHTML = `
             <img src="${url}" loading="lazy" ${isDuplicate ? 'style="opacity: 0.4"' : ''}>
             <input type="checkbox" ${isDuplicate ? 'disabled' : 'checked'} data-index="${index}">
             ${isDuplicate ? '<span class="duplicate-badge">重复</span>' : ''}
         `;
-        
+
         // 重复图片不允许点击选择
         if (!isDuplicate) {
             div.addEventListener('click', (e) => {
@@ -247,7 +251,7 @@ function setupEventListeners() {
 
     elements.downloadBtn.addEventListener('click', downloadIndividual);
     elements.packBtn.addEventListener('click', downloadPacked);
-    
+
     elements.copyLinkBtn.addEventListener('click', () => {
         if (productInfo?.url) {
             navigator.clipboard.writeText(productInfo.url);
@@ -302,7 +306,7 @@ function toggleSelection(index, isSelected) {
     if (isSelected) selectedImages.add(index);
     else selectedImages.delete(index);
     updateActionButtons();
-    
+
     // Update Select All state
     elements.selectAll.checked = selectedImages.size === productInfo.images.length;
 }
@@ -318,7 +322,7 @@ function showStatus(msg, type = 'info') {
     const toast = elements.status;
     toast.textContent = msg;
     toast.classList.remove('hidden');
-    
+
     // 根据类型设置背景色
     if (type === 'error') {
         toast.style.background = 'rgba(220, 38, 38, 0.9)';
@@ -327,7 +331,7 @@ function showStatus(msg, type = 'info') {
     } else {
         toast.style.background = 'rgba(0, 0, 0, 0.85)';
     }
-    
+
     setTimeout(() => {
         toast.classList.add('hidden');
         toast.textContent = '';
@@ -339,7 +343,7 @@ function startPreviewTimer(src, event) {
     if (currentPreviewSrc === src) {
         return;
     }
-    
+
     // 如果预览已经显示，直接切换图片并更新位置（无需等待）
     if (isPreviewVisible) {
         previewOverlay.img.src = src;
@@ -347,12 +351,12 @@ function startPreviewTimer(src, event) {
         positionPreview(event);
         return;
     }
-    
+
     // 首次显示预览，需要等待延迟
     if (previewTimer) {
         clearTimeout(previewTimer);
     }
-    
+
     currentPreviewSrc = src;
     previewTimer = setTimeout(() => {
         previewOverlay.img.src = src;
@@ -404,16 +408,16 @@ async function downloadIndividual() {
 
     for (const index of selectedImages) {
         const imageData = imagesWithMeta[index];
-        
+
         // 跳过重复图片
         if (imageData && imageData.isDuplicate) {
             skipped++;
             continue;
         }
-        
+
         const url = typeof imageData === 'string' ? imageData : (imageData.url || productInfo.images[index]);
         const ext = url.split('.').pop().split(/[?#]/)[0] || 'jpg';
-        
+
         const baseName = formatFilename(template, index, safeTitle, productId);
         const filename = `${folder}/${baseName}.${ext}`;
 
@@ -443,33 +447,36 @@ async function downloadPacked() {
     const productId = ''; // TODO: Extract ID if available
     const saveAs = elements.saveAsToggle ? elements.saveAsToggle.checked : false;
     const imagesWithMeta = productInfo.imagesWithMeta || productInfo.images.map(url => ({ url, isDuplicate: false }));
-    
+
     elements.packBtn.disabled = true;
     elements.packBtn.innerHTML = '<span class="loading-spinner" style="width:12px;height:12px;border-width:2px;margin:0"></span> 打包中...';
     showStatus('正在打包图片...');
 
     try {
         const zip = new JSZip();
-        const imgFolder = zip.folder(safeTitle);
+        // 使用平台前缀
+        const platformPrefix = currentPlatform !== 'Unknown' ? `${currentPlatform}_` : '';
+        const imgFolder = zip.folder(`${platformPrefix}${safeTitle}`);
         let skipped = 0;
-        
+
         const promises = Array.from(selectedImages).map(async (index) => {
             const imageData = imagesWithMeta[index];
-            
+
             // 跳过重复图片
             if (imageData && imageData.isDuplicate) {
                 skipped++;
                 return;
             }
-            
+
             const url = typeof imageData === 'string' ? imageData : (imageData.url || productInfo.images[index]);
             try {
                 const response = await fetch(url);
                 const blob = await response.blob();
                 const ext = blob.type.split('/')[1] || 'jpg';
-                
+
                 const baseName = formatFilename(template, index, safeTitle, productId);
-                imgFolder.file(`${baseName}.${ext}`, blob);
+                // 文件名也添加平台前缀
+                imgFolder.file(`${platformPrefix}${baseName}.${ext}`, blob);
             } catch (e) {
                 console.error(`Failed to fetch ${url}`, e);
             }
@@ -477,14 +484,15 @@ async function downloadPacked() {
 
         await Promise.all(promises);
 
-        // 写入商品信息文件，方便回溯
-        imgFolder.file(`${safeTitle}_info.txt`, buildProductInfoText());
+        // 写入商品信息文件，方便回溯（也添加平台前缀）
+        imgFolder.file(`${platformPrefix}${safeTitle}_info.txt`, buildProductInfoText());
 
         const content = await zip.generateAsync({ type: "blob" });
         const url = URL.createObjectURL(content);
-        
-        const zipName = `${folder ? folder + '/' : ''}${safeTitle}.zip`;
-        
+
+        // 压缩包文件名使用平台前缀
+        const zipName = `${folder ? folder + '/' : ''}${platformPrefix}${safeTitle}.zip`;
+
         await chrome.downloads.download({
             url: url,
             filename: zipName,
