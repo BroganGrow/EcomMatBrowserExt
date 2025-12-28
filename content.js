@@ -18,6 +18,8 @@ function getCurrentSite() {
         return 'temu';
     } else if (hostname.includes('amazon.')) {
         return 'amazon';
+    } else if (hostname.includes('1688.com')) {
+        return '1688';
     }
     return 'unknown';
 }
@@ -186,6 +188,26 @@ function getTitle() {
                 return el.textContent.trim();
             }
         }
+    } else if (site === '1688') {
+        // 1688 商品标题选择器 - 优先级重排
+        const selectors1688 = [
+            '.title-content', // 新版精准长标题
+            '.title-text',
+            '.d-title',
+            'h1.title',
+            '[class*="title--"]',
+            '[class*="product-title"]',
+            'h1' // h1 往往是公司名，放最后兜底
+        ];
+        for (const sel of selectors1688) {
+            const el = document.querySelector(sel);
+            if (el && el.textContent.trim()) {
+                const text = el.textContent.trim();
+                // 排除明显的公司名特征 (通常包含 "公司" 或 "有限")
+                if (sel === 'h1' && (text.includes('公司') || text.includes('有限'))) continue;
+                return text;
+            }
+        }
     }
 
     return document.title || 'Unknown Product';
@@ -198,6 +220,8 @@ function getImages() {
         return getAmazonImages();
     } else if (site === 'temu') {
         return getTemuImages();
+    } else if (site === '1688') {
+        return get1688Images();
     }
 
     return [];
@@ -1019,4 +1043,111 @@ function isValidUrl(url) {
     }
 
     return false;
+}
+function get1688Images() {
+    const imageArray = [];
+    const seenUrls = new Set();
+
+    console.log('[TemuTools] Starting 1688 image extraction (Fixed)...');
+
+    // 1. 定义高优选择器组合
+    const primarySelectors = [
+        '.img-list-wrapper img', // 缩略图列表内的图片
+        '.od-gallery-img',       // 1688 专用主图类名
+        '.pc-detail-gallery img' // 备用主图区域
+    ];
+
+    let allPossibleImgs = [];
+    primarySelectors.forEach(selector => {
+        const found = document.querySelectorAll(selector);
+        if (found.length > 0) {
+            allPossibleImgs = allPossibleImgs.concat(Array.from(found));
+        }
+    });
+
+    if (allPossibleImgs.length > 0) {
+        allPossibleImgs.forEach(img => {
+            // 过滤：视频标识检测
+            // 检查父级或祖父级是否有 prepic-video 类名
+            const isVideo = img.closest('.prepic-video') ||
+                img.closest('[class*="video"]') ||
+                img.classList.contains('video-icon') ||
+                (img.src && img.src.includes('tps-')); // 排除阿里系统图标
+
+            if (isVideo) {
+                console.log('[TemuTools] Skipping 1688 component image/video icon');
+                return;
+            }
+
+            let url = get1688OriginalImageUrl(img);
+            if (url && !seenUrls.has(url)) {
+                // 仅对最终结果做极小的尺寸兜底
+                imageArray.push({ url, isDuplicate: false });
+                seenUrls.add(url);
+            }
+        });
+    }
+
+    // 2. 补救措施：如果主图仍然找不到，则扫描较大尺寸的图片
+    if (imageArray.length < 2) {
+        console.log('[TemuTools] Low count, fallback to large image scan...');
+        const allImgs = document.querySelectorAll('img');
+        allImgs.forEach(img => {
+            const rect = img.getBoundingClientRect();
+            if (rect.width > 200 || rect.height > 200) {
+                let url = get1688OriginalImageUrl(img);
+                if (url && !seenUrls.has(url)) {
+                    imageArray.push({ url, isDuplicate: false });
+                    seenUrls.add(url);
+                }
+            }
+        });
+    }
+
+    return imageArray.slice(0, CONFIG.maxImages);
+}
+
+function get1688OriginalImageUrl(img) {
+    if (!img) return null;
+
+    // 排除特定非商品图
+    const altText = img.getAttribute('alt') || '';
+    if (altText.includes('定制') || altText.includes('客服')) return null;
+
+    // 1688 常用懒加载属性
+    let url = img.getAttribute('data-lazy-src') ||
+        img.getAttribute('data-src') ||
+        img.getAttribute('src');
+
+    if (!url) return null;
+
+    // 处理协议
+    if (url.startsWith('//')) url = 'https:' + url;
+
+    // 极强高清化正则：处理 alicdn 多重后缀
+    if (url.includes('alicdn.com')) {
+        // 先移除所有格式后缀（jpg_60x60.jpg, .webp 等）
+        // 关键：保留基础路径，然后根据原始特征补齐扩展名
+        const baseMatch = url.match(/^(.*?\.(jpg|png|jpeg|webp))/i);
+        if (baseMatch) {
+            url = baseMatch[1];
+            // 如果是以 .webp 结尾，尝试转为 .jpg (1688 常用技巧)
+            if (url.toLowerCase().endsWith('.webp')) {
+                url = url.slice(0, -5) + '.jpg';
+            }
+        }
+
+        // 二次清理：移除可能残余的 alicdn 缩略参数
+        url = url.replace(/_(\d+x\d+.*$)|(\.jpg_.*$)|(\.png_.*$)/gi, '');
+        if (!url.match(/\.(jpg|png|jpeg)$/i)) {
+            url += '.jpg'; // 兜底补齐
+        }
+    }
+
+    // 过滤掉已知的非商品图（如 loading, spacer, logo）
+    if (url.includes('spacer.gif') || url.includes('loading.gif') || url.includes('tps-') || url.includes('lib/v2')) {
+        return null;
+    }
+
+    return url;
 }

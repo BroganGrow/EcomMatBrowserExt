@@ -143,7 +143,7 @@ async function initProductData(retryCount = 0) {
 
         // 处理 about:blank 或 正在加载中 的极端情况
         const isTransientPage = !tab.url || tab.url === 'about:blank';
-        const isTargetSite = tab.url && (tab.url.includes('temu.com') || tab.url.includes('amazon.'));
+        const isTargetSite = tab.url && (tab.url.includes('temu.com') || tab.url.includes('amazon.') || tab.url.includes('1688.com'));
 
         if (isTransientPage || (!isTargetSite && retryCount < 20)) {
             console.log(`[TemuTools] 探测到过渡页面或正在跳转 (Retry: ${retryCount})...`);
@@ -154,11 +154,11 @@ async function initProductData(retryCount = 0) {
 
         // 基本域名校验
         if (!isTargetSite) {
-            renderError('请在 Temu 或 Amazon 商品详情页内使用');
+            renderError('请在 Temu, Amazon 或 1688 商品详情页内使用');
             return;
         }
 
-        // 深度路由校验：如果是 Amazon/Temu 但不是详情页
+        // 深度路由校验：如果是目标网站但不是详情页
         if (!isProductPage(tab.url)) {
             renderError('非商品详情页不可使用');
             return;
@@ -227,6 +227,11 @@ function isProductPage(url) {
         return isDetailPath || hasDetailParams;
     }
 
+    // 1688 详情页特征路径
+    if (lowerUrl.includes('1688.com')) {
+        return lowerUrl.includes('/offer/') || lowerUrl.includes('detail.1688.com');
+    }
+
     return false;
 }
 
@@ -234,7 +239,16 @@ function handleSuccessfulResponse(response, url) {
     productInfo = response;
     // 确保平台识别路径不区分大小写
     const lowerUrl = url.toLowerCase();
-    currentPlatform = lowerUrl.includes('amazon.') ? 'Amazon' : (lowerUrl.includes('temu.com') ? 'Temu' : 'Unknown');
+    if (lowerUrl.includes('amazon.')) {
+        currentPlatform = 'Amazon';
+    } else if (lowerUrl.includes('temu.com')) {
+        currentPlatform = 'Temu';
+    } else if (lowerUrl.includes('1688.com')) {
+        currentPlatform = '1688';
+    } else {
+        currentPlatform = 'Unknown';
+    }
+
     updatePlatformBadge();
     renderProductInfo();
     renderImages();

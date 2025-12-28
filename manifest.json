@@ -24,7 +24,9 @@
     "https://www.amazon.ca/*",
     "https://www.amazon.com.au/*",
     "https://www.amazon.in/*",
-    "https://m.media-amazon.com/*"
+    "https://m.media-amazon.com/*",
+    "https://*.1688.com/*",
+    "https://*.alicdn.com/*"
   ],
   "action": {
     "default_popup": "popup.html",
@@ -48,7 +50,8 @@
         "https://www.amazon.jp/*",
         "https://www.amazon.ca/*",
         "https://www.amazon.com.au/*",
-        "https://www.amazon.in/*"
+        "https://www.amazon.in/*",
+        "https://*.1688.com/*"
       ],
       "js": [
         "content.js"
