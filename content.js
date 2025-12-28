@@ -22,6 +22,8 @@ function getCurrentSite() {
         return '1688';
     } else if (hostname.includes('yiwugo.com')) {
         return 'yiwugo';
+    } else if (hostname.includes('pinduoduo.com')) {
+        return 'pdd_pifa';
     }
     return 'unknown';
 }
@@ -210,6 +212,19 @@ function getTitle() {
                 return text;
             }
         }
+    } else if (site === 'pdd_pifa') {
+        const pddSelectors = [
+            '.goods-n-title',
+            '.goods-name',
+            'h1',
+            '.title'
+        ];
+        for (const sel of pddSelectors) {
+            const el = document.querySelector(sel);
+            if (el && el.textContent.trim()) {
+                return el.textContent.trim();
+            }
+        }
     }
 
     return document.title || 'Unknown Product';
@@ -226,6 +241,8 @@ function getImages() {
         return get1688Images();
     } else if (site === 'yiwugo') {
         return getYiwugoImages();
+    } else if (site === 'pdd_pifa') {
+        return getPddPifaImages();
     }
 
     return [];
@@ -1229,6 +1246,83 @@ function getYiwugoOriginalImageUrl(img) {
 
     // 过滤已知干扰项
     if (url.includes('qrcode') || url.includes('logo') || url.includes('icon')) {
+        return null;
+    }
+
+    return url;
+}
+
+// ====== 拼多多批发 (Pinduoduo Wholesale) 专项提取逻辑 ======
+
+function getPddPifaImages() {
+    const imageArray = [];
+    const seenUrls = new Set();
+
+    console.log('[TemuTools] >>> 拼多多批发提取引擎启动 <<<');
+
+    // 1. 核心目标：抓取轮播主图 (.goods-img)
+    // 根据用户需求，此处仅抓取主图列表，不加载详情长图
+    const galleryImgs = document.querySelectorAll('.goods-img');
+    console.log(`[TemuTools] 探测到潜在主图数量: ${galleryImgs.length}`);
+
+    galleryImgs.forEach((img, idx) => {
+        // 视频过滤逻辑：
+        // 检查图片所在的幻灯片容器是否包含 video 标签或播放图标（Play Icon）
+        const slideContainer = img.closest('[class*="Car_slide_"]') || img.parentElement;
+        const hasVideo = slideContainer && (
+            slideContainer.querySelector('video') ||
+            slideContainer.querySelector('[class*="play"]') ||
+            slideContainer.querySelector('[class*="video"]')
+        );
+
+        if (hasVideo) {
+            console.log(`[TemuTools] 跳过第 ${idx + 1} 张图：探测到视频特征`);
+            return;
+        }
+
+        // 详情长图过滤：
+        // 拼多多批发的详情图通常带有 .goodsIntroImg 类或在 .DCImg 容器中
+        const isDetailImg = img.classList.contains('goodsIntroImg') || img.closest('.DCImg');
+        if (isDetailImg) {
+            console.log(`[TemuTools] 跳过第 ${idx + 1} 张图：识别为详情页长图`);
+            return;
+        }
+
+        let url = getPddPifaOriginalImageUrl(img);
+        if (url && !seenUrls.has(url)) {
+            imageArray.push({ url, isDuplicate: false });
+            seenUrls.add(url);
+        }
+    });
+
+    console.log(`[TemuTools] 拼多多批发主图提取完毕，共 ${imageArray.length} 张`);
+    return imageArray.slice(0, 30); // 主图通常不超过 20 张，取 30 张以包容特殊情况
+}
+
+function getPddPifaOriginalImageUrl(img) {
+    if (!img) return null;
+
+    // 拼多多批发常用的图片属性
+    let url = img.getAttribute('data-src') ||
+        img.getAttribute('data-lazy-src') ||
+        img.src;
+
+    if (!url) return null;
+
+    // 格式化与高清化
+    if (url.includes('pddpic.com')) {
+        // 剥离 imageMogr2/webp 等压缩参数
+        url = url.split('?')[0];
+
+        // 移除可能的尺寸后缀 (如 _800x800.jpg)
+        url = url.replace(/_\d+x\d+\.(jpg|jpeg|png|webp|gif)$/i, '.$1');
+    }
+
+    if (url.startsWith('//')) url = 'https:' + url;
+
+    // 过滤 UI 与干扰项
+    const lowerUrl = url.toLowerCase();
+    if (lowerUrl.includes('logo') || lowerUrl.includes('icon') || lowerUrl.includes('qrcode')) {
         return null;
     }
 

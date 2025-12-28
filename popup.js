@@ -143,7 +143,7 @@ async function initProductData(retryCount = 0) {
 
         // 处理 about:blank 或 正在加载中 的极端情况
         const isTransientPage = !tab.url || tab.url === 'about:blank';
-        const isTargetSite = tab.url && (tab.url.includes('temu.com') || tab.url.includes('amazon.') || tab.url.includes('1688.com') || tab.url.includes('yiwugo.com'));
+        const isTargetSite = tab.url && (tab.url.includes('temu.com') || tab.url.includes('amazon.') || tab.url.includes('1688.com') || tab.url.includes('yiwugo.com') || tab.url.includes('pinduoduo.com'));
 
         if (isTransientPage || (!isTargetSite && retryCount < 20)) {
             console.log(`[TemuTools] 探测到过渡页面或正在跳转 (Retry: ${retryCount})...`);
@@ -154,7 +154,7 @@ async function initProductData(retryCount = 0) {
 
         // 基本域名校验
         if (!isTargetSite) {
-            renderError('请在 Temu, Amazon, 1688 或 义乌购商品详情页内使用');
+            renderError('请在 Temu, Amazon, 1688, 义乌购 或 拼多多批发详情页内使用');
             return;
         }
 
@@ -164,44 +164,68 @@ async function initProductData(retryCount = 0) {
             return;
         }
 
-        // 尝试发送消息前先检查是否已加载内容脚本 (心跳探测)
-        chrome.tabs.sendMessage(tab.id, { action: 'getProductInfo' }, async (response) => {
-            if (chrome.runtime.lastError) {
-                const errorMsg = chrome.runtime.lastError.message;
-                console.warn('[TemuTools] 初始探测失败:', errorMsg);
+        // 增强版：带超时的消息发送 (3秒超时)
+        const sendMessageWithTimeout = (tabId, message, timeoutMs = 3000) => {
+            return new Promise((resolve, reject) => {
+                const timer = setTimeout(() => {
+                    reject(new Error('消息请求超时 (Content Script 可能未响应)'));
+                }, timeoutMs);
 
-                // 如果是脚本未激活
-                if (errorMsg.includes('Receiving end does not exist') || errorMsg.includes('Could not establish connection')) {
-                    const statusText = elements.loadingContent?.querySelector('p');
-                    if (statusText) statusText.textContent = '正在加载中...';
-
-                    const success = await injectContentScript(tab.id);
-                    if (success) {
-                        // 给脚本一点初始化时间，然后最后一次尝试获取数据
-                        setTimeout(() => {
-                            chrome.tabs.sendMessage(tab.id, { action: 'getProductInfo' }, (finalResponse) => {
-                                if (finalResponse) {
-                                    handleSuccessfulResponse(finalResponse, tab.url);
-                                } else {
-                                    renderError('自愈成功但未能提取数据，请尝试手动刷新网页');
-                                }
-                            });
-                        }, 500);
-                        return;
+                chrome.tabs.sendMessage(tabId, message, (response) => {
+                    clearTimeout(timer);
+                    if (chrome.runtime.lastError) {
+                        reject(new Error(chrome.runtime.lastError.message));
+                    } else {
+                        resolve(response);
                     }
-                    // injectContentScript 内部已处理 renderError
-                } else {
-                    renderError('连接异常: ' + errorMsg);
-                }
-                return;
-            }
+                });
+            });
+        };
 
+        // 首次尝试获取数据
+        console.log('[TemuTools] 准备发送 getProductInfo 消息...');
+        try {
+            const response = await sendMessageWithTimeout(tab.id, { action: 'getProductInfo' });
             if (response) {
+                console.log('[TemuTools] 成功获取响应数据');
                 handleSuccessfulResponse(response, tab.url);
             } else {
-                renderError('未找到商品信息，建议刷新页面后重试');
+                renderError('未能提取到有效的商品信息，请刷新页面重试');
             }
-        });
+        } catch (error) {
+            const errorMsg = error.message;
+            console.warn('[TemuTools] 消息发送异常:', errorMsg);
+
+            // 如果是脚本未激活或超时，尝试自愈注入
+            if (errorMsg.includes('Receiving end does not exist') ||
+                errorMsg.includes('Could not establish connection') ||
+                errorMsg.includes('超时')) {
+
+                console.log('[TemuTools] 尝试执行自愈注入 (Injection)...');
+                const statusText = elements.loadingContent?.querySelector('p');
+                if (statusText) statusText.textContent = '正在尝试智能激活...';
+
+                const success = await injectContentScript(tab.id);
+                if (success) {
+                    console.log('[TemuTools] 注入成功，500ms后发起终轮请求');
+                    // 给脚本一点初始化时间，然后最后一次尝试获取数据
+                    setTimeout(async () => {
+                        try {
+                            const finalResponse = await sendMessageWithTimeout(tab.id, { action: 'getProductInfo' }, 5000);
+                            if (finalResponse) {
+                                handleSuccessfulResponse(finalResponse, tab.url);
+                            } else {
+                                renderError('激活成功但未能找到数据，可能是非商详页或加载未完成');
+                            }
+                        } catch (finalError) {
+                            renderError('激活并重试失败: ' + finalError.message);
+                        }
+                    }, 500);
+                }
+            } else {
+                renderError('连接异常: ' + errorMsg);
+            }
+        }
     } catch (error) {
         renderError('初始化失败: ' + error.message);
     }
@@ -237,6 +261,11 @@ function isProductPage(url) {
         return lowerUrl.includes('/product/detail/');
     }
 
+    // Pinduoduo Pifa 详情页特征路径
+    if (lowerUrl.includes('pinduoduo.com')) {
+        return lowerUrl.includes('/goods/detail/');
+    }
+
     return false;
 }
 
@@ -252,6 +281,8 @@ function handleSuccessfulResponse(response, url) {
         currentPlatform = '1688';
     } else if (lowerUrl.includes('yiwugo.com')) {
         currentPlatform = 'Yiwugo';
+    } else if (lowerUrl.includes('pinduoduo.com')) {
+        currentPlatform = 'PddPf';
     } else {
         currentPlatform = 'Unknown';
     }
@@ -331,8 +362,9 @@ function updatePlatformBadge() {
             elements.platformName.textContent = currentPlatform;
             elements.platformBadge.classList.remove('hidden');
             // 添加平台特定的样式类
-            elements.platformBadge.classList.remove('platform-amazon', 'platform-temu');
-            elements.platformBadge.classList.add(`platform-${currentPlatform.toLowerCase()}`);
+            elements.platformBadge.classList.remove('platform-amazon', 'platform-temu', 'platform-1688', 'platform-yiwugo', 'platform-pddpf');
+            const platformClass = `platform-${currentPlatform.toLowerCase().replace(/ /g, '-')}`;
+            elements.platformBadge.classList.add(platformClass);
         } else {
             elements.platformBadge.classList.add('hidden');
         }

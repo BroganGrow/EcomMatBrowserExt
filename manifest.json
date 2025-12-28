@@ -27,7 +27,10 @@
     "https://m.media-amazon.com/*",
     "https://*.1688.com/*",
     "https://*.alicdn.com/*",
-    "https://*.yiwugo.com/*"
+    "https://*.yiwugo.com/*",
+    "https://*.ywgimg.yiwugo.com/*",
+    "https://*.pinduoduo.com/*",
+    "https://*.pddpic.com/*"
   ],
   "action": {
     "default_popup": "popup.html",
@@ -52,12 +55,14 @@
         "https://www.amazon.ca/*",
         "https://www.amazon.com.au/*",
         "https://www.amazon.in/*",
-        "https://*.1688.com/*"
+        "https://*.1688.com/*",
+        "https://*.yiwugo.com/*",
+        "https://*.pinduoduo.com/*"
       ],
       "js": [
         "content.js"
       ],
-      "run_at": "document_idle"
+      "run_at": "document_end"
     }
   ],
   "icons": {
