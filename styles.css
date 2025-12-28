@@ -758,6 +758,8 @@ footer {
     display: flex;
     align-items: center;
     justify-content: center;
+    animation: galaxy-rotate 30s linear infinite;
+    transform-origin: center center;
 }
 
 .satellite-item {
@@ -930,6 +932,16 @@ footer.hidden {
 }
 
 @keyframes spin {
+    0% {
+        transform: rotate(0deg);
+    }
+
+    100% {
+        transform: rotate(360deg);
+    }
+}
+
+@keyframes galaxy-rotate {
     0% {
         transform: rotate(0deg);
     }
