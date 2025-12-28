@@ -147,13 +147,20 @@ async function initProductData(retryCount = 0) {
 
         if (isTransientPage || (!isTargetSite && retryCount < 20)) {
             console.log(`[TemuTools] 探测到过渡页面或正在跳转 (Retry: ${retryCount})...`);
-            // 如果是频繁刷新的情况，等待稍后再试，最多重试 5 次（约 1.5 秒）
+            // 如果是频繁刷新的情况，等待稍后再试，最多重试 20 次（由用户设置）
             setTimeout(() => initProductData(retryCount + 1), 300);
             return;
         }
 
+        // 基本域名校验
         if (!isTargetSite) {
             renderError('请在 Temu 或 Amazon 商品详情页内使用');
+            return;
+        }
+
+        // 深度路由校验：如果是 Amazon/Temu 但不是详情页
+        if (!isProductPage(tab.url)) {
+            renderError('非商品详情页不可使用');
             return;
         }
 
@@ -200,9 +207,34 @@ async function initProductData(retryCount = 0) {
     }
 }
 
+// 辅助函数：判断是否为商品详情页
+function isProductPage(url) {
+    if (!url) return false;
+    const lowerUrl = url.toLowerCase();
+
+    // Amazon 详情页特征路径
+    if (lowerUrl.includes('amazon.')) {
+        return lowerUrl.includes('/dp/') || lowerUrl.includes('/gp/product/') || lowerUrl.includes('/asin/') || lowerUrl.includes('/d/');
+    }
+
+    // Temu 详情页特征路径 (极大放宽匹配范围以防止误拦)
+    if (lowerUrl.includes('temu.com')) {
+        // 1. 标准/SEO地址特性: goods.html, -g-, -p-
+        // 2. 参数化特征: goods_id=, sub_goods_id=
+        const isDetailPath = lowerUrl.includes('goods.html') || lowerUrl.includes('-g-') || lowerUrl.includes('-p-');
+        const hasDetailParams = lowerUrl.includes('goods_id') || lowerUrl.includes('sub_goods_id');
+
+        return isDetailPath || hasDetailParams;
+    }
+
+    return false;
+}
+
 function handleSuccessfulResponse(response, url) {
     productInfo = response;
-    currentPlatform = url.includes('amazon.') ? 'Amazon' : (url.includes('temu.com') ? 'Temu' : 'Unknown');
+    // 确保平台识别路径不区分大小写
+    const lowerUrl = url.toLowerCase();
+    currentPlatform = lowerUrl.includes('amazon.') ? 'Amazon' : (lowerUrl.includes('temu.com') ? 'Temu' : 'Unknown');
     updatePlatformBadge();
     renderProductInfo();
     renderImages();
