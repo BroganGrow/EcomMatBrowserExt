@@ -776,10 +776,11 @@ footer {
     transform: rotate(calc(var(--i) * (360deg / 5))) translate(180px) rotate(calc(var(--i) * (-360deg / 5)));
 }
 
-.satellite-item img {
-    width: 28px;
-    height: 28px;
-    object-fit: contain;
+.satellite-item img,
+.satellite-item svg {
+    width: 30px;
+    height: 30px;
+    display: block;
 }
 
 .satellite-item:hover {
