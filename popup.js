@@ -143,7 +143,7 @@ async function initProductData(retryCount = 0) {
 
         // 处理 about:blank 或 正在加载中 的极端情况
         const isTransientPage = !tab.url || tab.url === 'about:blank';
-        const isTargetSite = tab.url && (tab.url.includes('temu.com') || tab.url.includes('amazon.') || tab.url.includes('1688.com'));
+        const isTargetSite = tab.url && (tab.url.includes('temu.com') || tab.url.includes('amazon.') || tab.url.includes('1688.com') || tab.url.includes('yiwugo.com'));
 
         if (isTransientPage || (!isTargetSite && retryCount < 20)) {
             console.log(`[TemuTools] 探测到过渡页面或正在跳转 (Retry: ${retryCount})...`);
@@ -154,7 +154,7 @@ async function initProductData(retryCount = 0) {
 
         // 基本域名校验
         if (!isTargetSite) {
-            renderError('请在 Temu, Amazon 或 1688 商品详情页内使用');
+            renderError('请在 Temu, Amazon, 1688 或 义乌购商品详情页内使用');
             return;
         }
 
@@ -232,6 +232,11 @@ function isProductPage(url) {
         return lowerUrl.includes('/offer/') || lowerUrl.includes('detail.1688.com');
     }
 
+    // Yiwugo 详情页特征路径
+    if (lowerUrl.includes('yiwugo.com')) {
+        return lowerUrl.includes('/product/detail/');
+    }
+
     return false;
 }
 
@@ -245,6 +250,8 @@ function handleSuccessfulResponse(response, url) {
         currentPlatform = 'Temu';
     } else if (lowerUrl.includes('1688.com')) {
         currentPlatform = '1688';
+    } else if (lowerUrl.includes('yiwugo.com')) {
+        currentPlatform = 'Yiwugo';
     } else {
         currentPlatform = 'Unknown';
     }

@@ -20,6 +20,8 @@ function getCurrentSite() {
         return 'amazon';
     } else if (hostname.includes('1688.com')) {
         return '1688';
+    } else if (hostname.includes('yiwugo.com')) {
+        return 'yiwugo';
     }
     return 'unknown';
 }
@@ -222,6 +224,8 @@ function getImages() {
         return getTemuImages();
     } else if (site === '1688') {
         return get1688Images();
+    } else if (site === 'yiwugo') {
+        return getYiwugoImages();
     }
 
     return [];
@@ -1146,6 +1150,85 @@ function get1688OriginalImageUrl(img) {
 
     // 过滤掉已知的非商品图（如 loading, spacer, logo）
     if (url.includes('spacer.gif') || url.includes('loading.gif') || url.includes('tps-') || url.includes('lib/v2')) {
+        return null;
+    }
+
+    return url;
+}
+
+function getYiwugoImages() {
+    const imageArray = [];
+    const seenUrls = new Set();
+
+    console.log('[TemuTools] Starting Yiwugo image extraction...');
+
+    // 1. 主图轮播 (Swiper)
+    const swiperImgs = document.querySelectorAll('.swiper-wrapper .product-pic, .swiper-slide img');
+    swiperImgs.forEach(img => {
+        // 过滤视频项：检查元素本身或其父级是否包含 'videopic' 类
+        const isVideo = img.classList.contains('videopic') ||
+            img.closest('.videopic') ||
+            img.parentElement.classList.contains('videopic');
+
+        if (isVideo) return;
+
+        let url = getYiwugoOriginalImageUrl(img);
+        if (url && !seenUrls.has(url)) {
+            imageArray.push({ url, isDuplicate: false });
+            seenUrls.add(url);
+        }
+    });
+
+    // 2. 详情页图片
+    const detailContainer = document.querySelector('#product_detail, .product-detail, #desc, .detail_content');
+    if (detailContainer) {
+        const detailImgs = detailContainer.querySelectorAll('img');
+        detailImgs.forEach(img => {
+            let url = getYiwugoOriginalImageUrl(img);
+            if (url && !seenUrls.has(url)) {
+                imageArray.push({ url, isDuplicate: false });
+                seenUrls.add(url);
+            }
+        });
+    }
+
+    // 3. 兜底扫描
+    if (imageArray.length < 5) {
+        const allImgs = document.querySelectorAll('img');
+        allImgs.forEach(img => {
+            const rect = img.getBoundingClientRect();
+            if (rect.width > 200 || rect.height > 200) {
+                let url = getYiwugoOriginalImageUrl(img);
+                if (url && !seenUrls.has(url) && url.includes('yiwugo.com')) {
+                    imageArray.push({ url, isDuplicate: false });
+                    seenUrls.add(url);
+                }
+            }
+        });
+    }
+
+    return imageArray.slice(0, CONFIG.maxImages);
+}
+
+function getYiwugoOriginalImageUrl(img) {
+    if (!img) return null;
+
+    let url = img.getAttribute('data-lazy-src') ||
+        img.getAttribute('data-src') ||
+        img.src;
+
+    if (!url) return null;
+
+    // 协议补齐
+    if (url.startsWith('//')) url = 'https:' + url;
+
+    // 义乌购 OSS 高清化：移除 ?x-oss-process=...
+    if (url.includes('yiwugo.com') && url.includes('?x-oss-process=')) {
+        url = url.split('?')[0];
+    }
+
+    // 过滤已知干扰项
+    if (url.includes('qrcode') || url.includes('logo') || url.includes('icon')) {
         return null;
     }
 
