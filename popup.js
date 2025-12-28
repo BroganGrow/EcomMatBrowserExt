@@ -40,9 +40,8 @@ const elements = {
     globalLoading: document.getElementById('globalLoading'),
     loadingContent: document.getElementById('loadingContent'),
     errorContent: document.getElementById('errorContent'),
+    errorTitle: document.getElementById('errorTitle'),
     errorMessage: document.getElementById('errorMessage'),
-    reloadTabBtn: document.getElementById('reloadTabBtn'),
-    retryPopupBtn: document.getElementById('retryPopupBtn'),
     main: document.querySelector('main'),
     footer: document.querySelector('footer')
 };
@@ -128,12 +127,9 @@ function formatFilename(template, index, title, id = '') {
 
 // Data Initialization
 async function initProductData(retryCount = 0) {
-    // 每次开始时先显示加载中状态
+    // 每次开始时先显示中心加载状态
     if (elements.loadingContent) {
         elements.loadingContent.classList.remove('hidden');
-        const statusText = elements.loadingContent.querySelector('p');
-        // 遵循用户修改后的文案，保持简洁
-        if (statusText) statusText.textContent = '正在加载中...';
     }
     if (elements.errorContent) elements.errorContent.classList.add('hidden');
     if (elements.globalLoading) elements.globalLoading.classList.remove('fade-out');
@@ -331,16 +327,21 @@ function hideLoading() {
     }
 }
 
-function renderError(msg) {
+function renderError(msg, title = '') {
+    // 隐藏中心加载状态，激活提示状态
     if (elements.loadingContent) elements.loadingContent.classList.add('hidden');
     if (elements.errorContent) {
         elements.errorContent.classList.remove('hidden');
+
+        // 动态同步文案到卫星中心枢纽
+        if (elements.errorTitle) {
+            elements.errorTitle.textContent = title || '请进入商品详情页';
+        }
         if (elements.errorMessage) {
             elements.errorMessage.textContent = msg;
-            elements.errorMessage.style.color = '#e53e3e';
         }
     }
-    // 隐藏主界面，确保全屏都是错误页
+    // 隐藏主结果页，确保全屏显示卫星轨道引导
     if (elements.main) elements.main.classList.add('hidden');
     if (elements.footer) elements.footer.classList.add('hidden');
 }
