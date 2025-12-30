@@ -8,8 +8,19 @@
  * 如需商业使用或授权，请联系作者：1057234389@qq.com
  */
 
-// ====== 版本标记 v2.2 - 2025-12-27 ======
-console.log('[TemuTools] ★★★ content.js v2.2 loaded - 只保留高清图片 ★★★');
+// 防重复注入（Manifest + 手动注入时会多次执行）
+(function () {
+    // 已注入则跳过
+    if (window.__TEMUTOOLS_INJECTED__) {
+        console.log('[TemuTools] content.js already injected, skip duplicate');
+        return;
+    }
+    // 标记已注入
+    // @ts-ignore
+    window.__TEMUTOOLS_INJECTED__ = true;
+
+    // ====== 版本标记 v2.2 - 2025-12-27 ======
+    console.log('[TemuTools] ★★★ content.js v2.2 loaded - 只保留高清图片 ★★★');
 
 // Website detection
 function getCurrentSite() {

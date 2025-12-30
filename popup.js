@@ -40,6 +40,8 @@ const elements = {
     platformName: document.getElementById('platformName'),
     appVersion: document.getElementById('appVersion'),
     showIndividualDownload: document.getElementById('showIndividualDownload'),
+    checkWorkbenchBtn: document.getElementById('checkWorkbenchBtn'),
+    workbenchStatus: document.getElementById('workbenchStatus'),
     globalLoading: document.getElementById('globalLoading'),
     loadingContent: document.getElementById('loadingContent'),
     errorContent: document.getElementById('errorContent'),
@@ -98,6 +100,12 @@ function loadSettings() {
         // 根据设置显示/隐藏单独下载按钮
         if (elements.downloadBtn) {
             elements.downloadBtn.style.display = showIndividual ? 'flex' : 'none';
+        }
+
+        // 初始化状态文本
+        if (elements.workbenchStatus) {
+            elements.workbenchStatus.textContent = '未检测';
+            elements.workbenchStatus.style.color = '#999';
         }
     });
 }
@@ -492,6 +500,9 @@ function setupEventListeners() {
     if (elements.workbenchToken) {
         elements.workbenchToken.addEventListener('input', saveSettings);
     }
+    if (elements.checkWorkbenchBtn) {
+        elements.checkWorkbenchBtn.addEventListener('click', checkWorkbenchHealth);
+    }
 
     elements.selectAll.addEventListener('change', (e) => {
         const checkboxes = elements.imageList.querySelectorAll('input[type="checkbox"]');
@@ -794,6 +805,37 @@ function simpleHash(str) {
     return Math.abs(hash).toString(36);
 }
 
+async function checkWorkbenchHealth(silent = false) {
+    const { workbenchEndpoint } = saveSettings();
+    const endpoint = (workbenchEndpoint || 'http://127.0.0.1:17890').replace(/\/$/, '');
+    const statusEl = elements.workbenchStatus;
+    const btn = elements.checkWorkbenchBtn;
+
+    if (btn) btn.disabled = true;
+    if (statusEl && !silent) {
+        statusEl.textContent = '检测中...';
+        statusEl.style.color = '#999';
+    }
+
+    try {
+        const resp = await fetch(`${endpoint}/health`, { cache: 'no-store' });
+        const ok = resp.ok;
+        if (statusEl && !silent) {
+            statusEl.textContent = ok ? '正常' : '异常';
+            statusEl.style.color = ok ? '#52c41a' : '#ff4d4f';
+        }
+        return resp.ok;
+    } catch (e) {
+        if (statusEl && !silent) {
+            statusEl.textContent = '不可达';
+            statusEl.style.color = '#ff4d4f';
+        }
+        return false;
+    } finally {
+        if (btn) btn.disabled = false;
+    }
+}
+
 async function sendToWorkbench() {
     if (!productInfo) {
         showStatus('未获取商品信息', 'error');
@@ -808,6 +850,12 @@ async function sendToWorkbench() {
     const { workbenchEndpoint, workbenchToken } = saveSettings();
     // 安全去尾斜杠（无需正则 flags）
     const endpoint = (workbenchEndpoint || 'http://127.0.0.1:17890').replace(/\/$/, '');
+
+    // 发送前做健康检查
+    const healthOk = await checkWorkbenchHealth(true);
+    if (!healthOk) {
+        return;
+    }
 
     const imagesWithMeta = productInfo.imagesWithMeta || productInfo.images.map(url => ({ url, isDuplicate: false }));
     const assets = selected.map((index) => {
@@ -850,7 +898,16 @@ async function sendToWorkbench() {
         }
     } catch (e) {
         console.error('[TemuTools] sendToWorkbench error:', e);
-        showStatus('发送失败: ' + e.message, 'error');
+        const msg = e?.message || String(e);
+        showStatus('发送失败: ' + msg, 'error');
+        if (elements.status) {
+            const hint = document.createElement('div');
+            hint.style.color = '#ff7875';
+            hint.style.marginTop = '8px';
+            hint.textContent = '请确认 Workbench 已打开并初始化工作区（默认 127.0.0.1:17890 / token 配置正确）。';
+            elements.status.innerHTML = elements.status.innerHTML; // 清理旧提示
+            elements.status.appendChild(hint);
+        }
     } finally {
         if (elements.sendWorkbenchBtn) {
             elements.sendWorkbenchBtn.disabled = false;
