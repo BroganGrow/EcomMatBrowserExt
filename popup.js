@@ -24,9 +24,12 @@ const elements = {
     previewPath: document.getElementById('previewPath'),
     downloadBtn: document.getElementById('downloadBtn'),
     packBtn: document.getElementById('packBtn'),
+    sendWorkbenchBtn: document.getElementById('sendWorkbenchBtn'),
     status: document.getElementById('status'),
     saveAsToggle: document.getElementById('saveAsToggle'),
     filenameTemplate: document.getElementById('filenameTemplate'),
+    workbenchEndpoint: document.getElementById('workbenchEndpoint'),
+    workbenchToken: document.getElementById('workbenchToken'),
     infoBtn: document.getElementById('infoBtn'),
     infoPanel: document.getElementById('infoPanel'),
     closeInfoBtn: document.getElementById('closeInfoBtn'),
@@ -69,13 +72,19 @@ document.addEventListener('DOMContentLoaded', async () => {
 
 // Settings Management
 function loadSettings() {
-    chrome.storage.local.get(['folderName', 'saveAsEnabled', 'filenameTemplate', 'showIndividualDownload'], (result) => {
+    chrome.storage.local.get(['folderName', 'saveAsEnabled', 'filenameTemplate', 'showIndividualDownload', 'workbenchEndpoint', 'workbenchToken'], (result) => {
         if (result.folderName) {
             elements.folderName.value = result.folderName;
             elements.previewPath.textContent = result.folderName;
         }
         if (result.filenameTemplate) {
             elements.filenameTemplate.value = result.filenameTemplate;
+        }
+        if (elements.workbenchEndpoint) {
+            elements.workbenchEndpoint.value = result.workbenchEndpoint || 'http://127.0.0.1:17890';
+        }
+        if (elements.workbenchToken) {
+            elements.workbenchToken.value = result.workbenchToken || 'temu-workbench-local-token';
         }
         const saveAsEnabled = Boolean(result.saveAsEnabled);
         if (elements.saveAsToggle) {
@@ -104,14 +113,18 @@ function loadVersion() {
 function saveSettings() {
     const folder = elements.folderName.value.trim() || 'Temu';
     const template = elements.filenameTemplate.value.trim() || '主图{no}';
+    const workbenchEndpoint = elements.workbenchEndpoint?.value.trim() || 'http://127.0.0.1:17890';
+    const workbenchToken = elements.workbenchToken?.value.trim() || 'temu-workbench-local-token';
 
     chrome.storage.local.set({
         folderName: folder,
-        filenameTemplate: template
+        filenameTemplate: template,
+        workbenchEndpoint,
+        workbenchToken
     });
 
     elements.previewPath.textContent = folder;
-    return { folder, template };
+    return { folder, template, workbenchEndpoint, workbenchToken };
 }
 
 function formatFilename(template, index, title, id = '') {
@@ -232,35 +245,12 @@ function isProductPage(url) {
     if (!url) return false;
     const lowerUrl = url.toLowerCase();
 
-    // Amazon 详情页特征路径
-    if (lowerUrl.includes('amazon.')) {
-        return lowerUrl.includes('/dp/') || lowerUrl.includes('/gp/product/') || lowerUrl.includes('/asin/') || lowerUrl.includes('/d/');
-    }
-
-    // Temu 详情页特征路径 (极大放宽匹配范围以防止误拦)
-    if (lowerUrl.includes('temu.com')) {
-        // 1. 标准/SEO地址特性: goods.html, -g-, -p-
-        // 2. 参数化特征: goods_id=, sub_goods_id=
-        const isDetailPath = lowerUrl.includes('goods.html') || lowerUrl.includes('-g-') || lowerUrl.includes('-p-');
-        const hasDetailParams = lowerUrl.includes('goods_id') || lowerUrl.includes('sub_goods_id');
-
-        return isDetailPath || hasDetailParams;
-    }
-
-    // 1688 详情页特征路径
-    if (lowerUrl.includes('1688.com')) {
-        return lowerUrl.includes('/offer/') || lowerUrl.includes('detail.1688.com');
-    }
-
-    // Yiwugo 详情页特征路径
-    if (lowerUrl.includes('yiwugo.com')) {
-        return lowerUrl.includes('/product/detail/');
-    }
-
-    // Pinduoduo Pifa 详情页特征路径
-    if (lowerUrl.includes('pinduoduo.com')) {
-        return lowerUrl.includes('/goods/detail/');
-    }
+    // 放宽：识别到平台域名即认为是详情页，避免新版路由被误拦
+    if (lowerUrl.includes('amazon.')) return true;
+    if (lowerUrl.includes('temu.com')) return true;
+    if (lowerUrl.includes('1688.com')) return true;
+    if (lowerUrl.includes('yiwugo.com')) return true;
+    if (lowerUrl.includes('pinduoduo.com')) return true;
 
     return false;
 }
@@ -496,6 +486,12 @@ function setupEventListeners() {
             }
         });
     }
+    if (elements.workbenchEndpoint) {
+        elements.workbenchEndpoint.addEventListener('input', saveSettings);
+    }
+    if (elements.workbenchToken) {
+        elements.workbenchToken.addEventListener('input', saveSettings);
+    }
 
     elements.selectAll.addEventListener('change', (e) => {
         const checkboxes = elements.imageList.querySelectorAll('input[type="checkbox"]');
@@ -510,6 +506,9 @@ function setupEventListeners() {
 
     elements.downloadBtn.addEventListener('click', downloadIndividual);
     elements.packBtn.addEventListener('click', downloadPacked);
+    if (elements.sendWorkbenchBtn) {
+        elements.sendWorkbenchBtn.addEventListener('click', sendToWorkbench);
+    }
 
     // 绑定全屏错误页按钮
     if (elements.reloadTabBtn) elements.reloadTabBtn.addEventListener('click', reloadTab);
@@ -570,6 +569,9 @@ function updateActionButtons() {
     elements.selectedCount.textContent = count;
     elements.downloadBtn.disabled = count === 0;
     elements.packBtn.disabled = count === 0;
+    if (elements.sendWorkbenchBtn) {
+        elements.sendWorkbenchBtn.disabled = count === 0;
+    }
 }
 
 function showStatus(msg, type = 'info') {
@@ -763,6 +765,97 @@ async function downloadPacked() {
     } finally {
         elements.packBtn.disabled = false;
         elements.packBtn.innerHTML = '<span class="icon">📦</span> 打包下载 (ZIP)';
+    }
+}
+
+function deriveProductId(url = '', title = '') {
+    const lower = url.toLowerCase();
+    // Temu: goods_id 或 g- 标识
+    const goodsIdMatch = lower.match(/goods[_-]?id=(\d+)/);
+    if (goodsIdMatch && goodsIdMatch[1]) return `temu_${goodsIdMatch[1]}`;
+    const gMatch = lower.match(/\bg-([a-z0-9]+)/);
+    if (gMatch && gMatch[1]) return `temu_${gMatch[1]}`;
+    // Amazon: dp 或 gp/product
+    const amazonMatch = lower.match(new RegExp('\\/dp\\/([a-z0-9]{8,12})'));
+    if (amazonMatch && amazonMatch[1]) return `amazon_${amazonMatch[1]}`;
+    const gpMatch = lower.match(new RegExp('\\/gp\\/product\\/([a-z0-9]{8,12})'));
+    if (gpMatch && gpMatch[1]) return `amazon_${gpMatch[1]}`;
+    // fallback: url hash
+    const hash = simpleHash(url || title || Date.now().toString());
+    return `item_${hash}`;
+}
+
+function simpleHash(str) {
+    let hash = 0;
+    for (let i = 0; i < str.length; i++) {
+        hash = ((hash << 5) - hash) + str.charCodeAt(i);
+        hash |= 0;
+    }
+    return Math.abs(hash).toString(36);
+}
+
+async function sendToWorkbench() {
+    if (!productInfo) {
+        showStatus('未获取商品信息', 'error');
+        return;
+    }
+    const selected = Array.from(selectedImages);
+    if (selected.length === 0) {
+        showStatus('请先勾选需要发送的图片', 'error');
+        return;
+    }
+
+    const { workbenchEndpoint, workbenchToken } = saveSettings();
+    // 安全去尾斜杠（无需正则 flags）
+    const endpoint = (workbenchEndpoint || 'http://127.0.0.1:17890').replace(/\/$/, '');
+
+    const imagesWithMeta = productInfo.imagesWithMeta || productInfo.images.map(url => ({ url, isDuplicate: false }));
+    const assets = selected.map((index) => {
+        const data = imagesWithMeta[index];
+        const url = typeof data === 'string' ? data : (data?.url || productInfo.images[index]);
+        return { url };
+    }).filter(item => !!item.url);
+
+    const payload = {
+        platform: currentPlatform.toLowerCase(),
+        productId: deriveProductId(productInfo.url, productInfo.title),
+        title: productInfo.title || '',
+        sourceUrl: productInfo.url || '',
+        assets
+    };
+
+    if (elements.sendWorkbenchBtn) {
+        elements.sendWorkbenchBtn.disabled = true;
+        elements.sendWorkbenchBtn.innerHTML = '<span class="loading-spinner" style="width:12px;height:12px;border-width:2px;margin:0"></span> 发送中...';
+    }
+    showStatus('正在发送到 Workbench...', 'info');
+
+    try {
+        const resp = await fetch(`${endpoint}/api/import/product`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-Workbench-Token': workbenchToken || 'temu-workbench-local-token'
+            },
+            body: JSON.stringify(payload)
+        });
+        const data = await resp.json().catch(() => ({}));
+        if (!resp.ok) {
+            throw new Error(data.error || `HTTP ${resp.status}`);
+        }
+        if (data.exists) {
+            showStatus('已存在，跳过重复创建', 'info');
+        } else {
+            showStatus('已发送到 Workbench，正在下载素材', 'success');
+        }
+    } catch (e) {
+        console.error('[TemuTools] sendToWorkbench error:', e);
+        showStatus('发送失败: ' + e.message, 'error');
+    } finally {
+        if (elements.sendWorkbenchBtn) {
+            elements.sendWorkbenchBtn.disabled = false;
+            elements.sendWorkbenchBtn.innerHTML = '<span class="icon">📨</span> 发送到 Workbench';
+        }
     }
 }
 

@@ -193,6 +193,20 @@
                 </label>
                 <p class="hint">默认隐藏，打包下载更方便</p>
             </div>
+            <div class="setting-item">
+                <label for="workbenchEndpoint">Workbench 接口地址:</label>
+                <div class="input-group">
+                    <input type="text" id="workbenchEndpoint" placeholder="http://127.0.0.1:17890" value="http://127.0.0.1:17890">
+                </div>
+                <p class="hint">本地服务默认端口 17890，需在 Workbench 打开工作区后生效</p>
+            </div>
+            <div class="setting-item">
+                <label for="workbenchToken">Workbench Token:</label>
+                <div class="input-group">
+                    <input type="text" id="workbenchToken" placeholder="在 Workbench 配置 local_api.json 或使用默认值">
+                </div>
+                <p class="hint">默认随机生成，可在 Workbench/.config/settings/local_api.json 中查看或修改</p>
+            </div>
         </div>
     </div>
 
@@ -238,6 +252,10 @@
             <button id="packBtn" class="btn btn-primary">
                 <span class="icon">📦</span>
                 打包下载 (ZIP)
+            </button>
+            <button id="sendWorkbenchBtn" class="btn btn-primary">
+                <span class="icon">📨</span>
+                发送到 Workbench
             </button>
         </div>
         <div id="status" class="status-bar"></div>

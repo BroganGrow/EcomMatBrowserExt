@@ -30,7 +30,9 @@
     "https://*.yiwugo.com/*",
     "https://*.ywgimg.yiwugo.com/*",
     "https://*.pinduoduo.com/*",
-    "https://*.pddpic.com/*"
+    "https://*.pddpic.com/*",
+    "http://127.0.0.1/*",
+    "http://localhost/*"
   ],
   "action": {
     "default_popup": "popup.html",
