@@ -23,6 +23,8 @@ const defaultProductTypes = [
 ];
 let titleTouched = false;
 let typeTouched = false;
+const DEFAULT_ENDPOINT = 'http://127.0.0.1:17890';
+const DEFAULT_TOKEN = 'temu-workbench-local-token';
 
 // DOM Elements
 const elements = {
@@ -53,6 +55,10 @@ const elements = {
     showIndividualDownload: document.getElementById('showIndividualDownload'),
     checkWorkbenchBtn: document.getElementById('checkWorkbenchBtn'),
     workbenchStatus: document.getElementById('workbenchStatus'),
+    connectionHint: document.getElementById('connectionHint'),
+    applyDefaultEndpoint: document.getElementById('applyDefaultEndpoint'),
+    applyDefaultToken: document.getElementById('applyDefaultToken'),
+    retryHealthBtn: document.getElementById('retryHealthBtn'),
     globalLoading: document.getElementById('globalLoading'),
     loadingContent: document.getElementById('loadingContent'),
     errorContent: document.getElementById('errorContent'),
@@ -96,10 +102,10 @@ function loadSettings() {
             elements.filenameTemplate.value = result.filenameTemplate;
         }
         if (elements.workbenchEndpoint) {
-            elements.workbenchEndpoint.value = result.workbenchEndpoint || 'http://127.0.0.1:17890';
+            elements.workbenchEndpoint.value = result.workbenchEndpoint || DEFAULT_ENDPOINT;
         }
         if (elements.workbenchToken) {
-            elements.workbenchToken.value = result.workbenchToken || 'temu-workbench-local-token';
+            elements.workbenchToken.value = result.workbenchToken || DEFAULT_TOKEN;
         }
         selectedProductType = result.productType || '';
         const saveAsEnabled = Boolean(result.saveAsEnabled);
@@ -124,6 +130,7 @@ function loadSettings() {
 
         // 拉取产品类型
         fetchProductTypes(elements.workbenchEndpoint?.value || 'http://127.0.0.1:17890');
+        checkWorkbenchHealth(true);
     });
 }
 
@@ -540,6 +547,27 @@ function setupEventListeners() {
     if (elements.checkWorkbenchBtn) {
         elements.checkWorkbenchBtn.addEventListener('click', checkWorkbenchHealth);
     }
+    if (elements.retryHealthBtn) {
+        elements.retryHealthBtn.addEventListener('click', () => checkWorkbenchHealth());
+    }
+    if (elements.applyDefaultEndpoint) {
+        elements.applyDefaultEndpoint.addEventListener('click', () => {
+            if (elements.workbenchEndpoint) {
+                elements.workbenchEndpoint.value = DEFAULT_ENDPOINT;
+                saveSettings();
+                checkWorkbenchHealth();
+            }
+        });
+    }
+    if (elements.applyDefaultToken) {
+        elements.applyDefaultToken.addEventListener('click', () => {
+            if (elements.workbenchToken) {
+                elements.workbenchToken.value = DEFAULT_TOKEN;
+                saveSettings();
+                showStatus('已使用默认 Token', 'info');
+            }
+        });
+    }
 
     elements.selectAll.addEventListener('change', (e) => {
         const checkboxes = elements.imageList.querySelectorAll('input[type="checkbox"]');
@@ -816,6 +844,22 @@ async function downloadPacked() {
     }
 }
 
+function updateConnectionHint(ok) {
+    const hint = elements.connectionHint;
+    if (!hint) return;
+    if (ok) {
+        hint.classList.add('ok');
+        hint.querySelector('.hint-title').textContent = '已连接 Workbench';
+        const hintText = hint.querySelector('.hint');
+        if (hintText) hintText.textContent = '可以直接发送，关闭窗口后后台会继续下载。';
+    } else {
+        hint.classList.remove('ok');
+        hint.querySelector('.hint-title').textContent = '未连接 Workbench';
+        const hintText = hint.querySelector('.hint');
+        if (hintText) hintText.textContent = '请启动 Workbench 并打开工作区，使用默认地址/Token 后重试。';
+    }
+}
+
 function deriveProductId(url = '', title = '') {
     const lower = url.toLowerCase();
     // Temu: goods_id 或 g- 标识
@@ -857,7 +901,7 @@ function getExtFromUrl(url = '') {
 
 async function checkWorkbenchHealth(silent = false) {
     const { workbenchEndpoint } = saveSettings();
-    const endpoint = (workbenchEndpoint || 'http://127.0.0.1:17890').replace(/\/$/, '');
+    const endpoint = (workbenchEndpoint || DEFAULT_ENDPOINT).replace(/\/$/, '');
     const statusEl = elements.workbenchStatus;
     const btn = elements.checkWorkbenchBtn;
 
@@ -874,12 +918,14 @@ async function checkWorkbenchHealth(silent = false) {
             statusEl.textContent = ok ? '正常' : '异常';
             statusEl.style.color = ok ? '#52c41a' : '#ff4d4f';
         }
+        updateConnectionHint(ok);
         return resp.ok;
     } catch (e) {
         if (statusEl && !silent) {
             statusEl.textContent = '不可达';
             statusEl.style.color = '#ff4d4f';
         }
+        updateConnectionHint(false);
         return false;
     } finally {
     if (btn) btn.disabled = false;
