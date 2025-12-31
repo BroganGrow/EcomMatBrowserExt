@@ -12,6 +12,17 @@
 let productInfo = null;
 let selectedImages = new Set();
 let currentPlatform = 'Unknown'; // 'Amazon' or 'Temu'
+let productTypes = [];
+let selectedProductType = '';
+const defaultProductTypes = [
+    { code: 'CD', name: '卡片' },
+    { code: 'ST', name: '贴纸' },
+    { code: 'HK', name: '贺卡' },
+    { code: 'WR', name: '墙纸' },
+    { code: 'SC', name: '手账' }
+];
+let titleTouched = false;
+let typeTouched = false;
 
 // DOM Elements
 const elements = {
@@ -47,6 +58,8 @@ const elements = {
     errorContent: document.getElementById('errorContent'),
     errorTitle: document.getElementById('errorTitle'),
     errorMessage: document.getElementById('errorMessage'),
+    productTypeSelect: document.getElementById('productTypeSelect'),
+    productTitleInput: document.getElementById('productTitleInput'),
     main: document.querySelector('main'),
     footer: document.querySelector('footer')
 };
@@ -74,7 +87,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
 // Settings Management
 function loadSettings() {
-    chrome.storage.local.get(['folderName', 'saveAsEnabled', 'filenameTemplate', 'showIndividualDownload', 'workbenchEndpoint', 'workbenchToken'], (result) => {
+    chrome.storage.local.get(['folderName', 'saveAsEnabled', 'filenameTemplate', 'showIndividualDownload', 'workbenchEndpoint', 'workbenchToken', 'productType'], (result) => {
         if (result.folderName) {
             elements.folderName.value = result.folderName;
             elements.previewPath.textContent = result.folderName;
@@ -88,6 +101,7 @@ function loadSettings() {
         if (elements.workbenchToken) {
             elements.workbenchToken.value = result.workbenchToken || 'temu-workbench-local-token';
         }
+        selectedProductType = result.productType || '';
         const saveAsEnabled = Boolean(result.saveAsEnabled);
         if (elements.saveAsToggle) {
             elements.saveAsToggle.checked = saveAsEnabled;
@@ -107,6 +121,9 @@ function loadSettings() {
             elements.workbenchStatus.textContent = '未检测';
             elements.workbenchStatus.style.color = '#999';
         }
+
+        // 拉取产品类型
+        fetchProductTypes(elements.workbenchEndpoint?.value || 'http://127.0.0.1:17890');
     });
 }
 
@@ -374,6 +391,11 @@ function updatePlatformBadge() {
 function renderProductInfo() {
     if (!productInfo) return;
 
+    if (elements.productTitleInput) {
+        elements.productTitleInput.value = productInfo.title || '';
+    }
+    titleTouched = false; // 新商品默认视为未编辑
+
     elements.productInfo.innerHTML = `
         <p class="product-title" title="${productInfo.title}">${productInfo.title || '未命名商品'}</p>
         <div class="product-url-row">
@@ -496,9 +518,24 @@ function setupEventListeners() {
     }
     if (elements.workbenchEndpoint) {
         elements.workbenchEndpoint.addEventListener('input', saveSettings);
+        elements.workbenchEndpoint.addEventListener('change', (e) => {
+            fetchProductTypes(e.target.value);
+        });
     }
     if (elements.workbenchToken) {
         elements.workbenchToken.addEventListener('input', saveSettings);
+    }
+    if (elements.productTypeSelect) {
+        elements.productTypeSelect.addEventListener('change', (e) => {
+            selectedProductType = e.target.value;
+            chrome.storage.local.set({ productType: selectedProductType });
+            typeTouched = true;
+        });
+    }
+    if (elements.productTitleInput) {
+        elements.productTitleInput.addEventListener('input', () => {
+            titleTouched = true;
+        });
     }
     if (elements.checkWorkbenchBtn) {
         elements.checkWorkbenchBtn.addEventListener('click', checkWorkbenchHealth);
@@ -805,6 +842,19 @@ function simpleHash(str) {
     return Math.abs(hash).toString(36);
 }
 
+function getExtFromUrl(url = '') {
+    try {
+        const obj = new URL(url);
+        const ext = obj.pathname.split('.').pop();
+        if (ext && ext.length <= 5 && /^[a-z0-9]+$/i.test(ext)) {
+            return '.' + ext.toLowerCase();
+        }
+    } catch (e) {
+        // ignore
+    }
+    return '.jpg';
+}
+
 async function checkWorkbenchHealth(silent = false) {
     const { workbenchEndpoint } = saveSettings();
     const endpoint = (workbenchEndpoint || 'http://127.0.0.1:17890').replace(/\/$/, '');
@@ -832,8 +882,47 @@ async function checkWorkbenchHealth(silent = false) {
         }
         return false;
     } finally {
-        if (btn) btn.disabled = false;
+    if (btn) btn.disabled = false;
+  }
+}
+
+async function fetchProductTypes(endpointInput) {
+    const endpoint = (endpointInput || elements.workbenchEndpoint?.value || 'http://127.0.0.1:17890').replace(/\/$/, '');
+    try {
+        const resp = await fetch(`${endpoint}/api/meta/product-types`, { cache: 'no-store' });
+        if (resp.ok) {
+            const data = await resp.json();
+            const list = Array.isArray(data?.types) ? data.types : [];
+            applyProductTypes(list);
+            return;
+        }
+    } catch (e) {
+        console.warn('[TemuTools] 获取产品类型失败，使用默认值', e);
     }
+    applyProductTypes(defaultProductTypes);
+}
+
+function applyProductTypes(types = []) {
+    productTypes = Array.isArray(types) && types.length > 0 ? types : defaultProductTypes;
+    const select = elements.productTypeSelect;
+    if (!select) return;
+    select.innerHTML = '';
+    productTypes.forEach(t => {
+        if (!t?.code) return;
+        const opt = document.createElement('option');
+        opt.value = t.code;
+        opt.textContent = t.name ? `${t.code} - ${t.name}` : t.code;
+        select.appendChild(opt);
+    });
+    const target = (selectedProductType && productTypes.some(t => t.code === selectedProductType))
+        ? selectedProductType
+        : (productTypes[0]?.code || '');
+    if (target) {
+        select.value = target;
+        selectedProductType = target;
+        chrome.storage.local.set({ productType: selectedProductType });
+    }
+    typeTouched = false; // 下拉刷新后需要用户确认或二次确认
 }
 
 async function sendToWorkbench() {
@@ -850,24 +939,61 @@ async function sendToWorkbench() {
     const { workbenchEndpoint, workbenchToken } = saveSettings();
     // 安全去尾斜杠（无需正则 flags）
     const endpoint = (workbenchEndpoint || 'http://127.0.0.1:17890').replace(/\/$/, '');
+    const productType = (elements.productTypeSelect?.value || '').trim();
+    const customTitle = (elements.productTitleInput?.value || '').trim();
+
+    if (!productType) {
+        showStatus('请选择产品类型', 'error');
+        return;
+    }
+    if (!customTitle) {
+        showStatus('请填写发送标题', 'error');
+        return;
+    }
+    if (customTitle.length > 20) {
+        showStatus('标题过长（限20个字符内）', 'error');
+        return;
+    }
+
+    if (!typeTouched || !titleTouched) {
+        const proceed = confirm('产品类型或标题尚未确认，确定直接发送到 Workbench 吗？');
+        if (!proceed) {
+            showStatus('已取消发送，请先确认产品类型与标题', 'info');
+            return;
+        }
+    }
 
     // 发送前做健康检查
     const healthOk = await checkWorkbenchHealth(true);
     if (!healthOk) {
+        showStatus('发送失败: Workbench 本地服务未启动或端口不可达', 'error');
         return;
     }
 
     const imagesWithMeta = productInfo.imagesWithMeta || productInfo.images.map(url => ({ url, isDuplicate: false }));
-    const assets = selected.map((index) => {
-        const data = imagesWithMeta[index];
-        const url = typeof data === 'string' ? data : (data?.url || productInfo.images[index]);
-        return { url };
-    }).filter(item => !!item.url);
+    const assets = selected
+        .map((index) => {
+            const data = imagesWithMeta[index];
+            const url = typeof data === 'string' ? data : (data?.url || productInfo.images[index]);
+            return { url };
+        })
+        .filter(item => !!item.url && /^https?:/i.test(item.url))
+        .map((item, i) => {
+            const ext = getExtFromUrl(item.url);
+            const base = `img_${String(i + 1).padStart(2, '0')}`;
+            return { url: item.url, filename: `${base}${ext}` };
+        });
+
+    if (assets.length === 0) {
+        showStatus('没有可发送的图片，请重新选择', 'error');
+        return;
+    }
 
     const payload = {
         platform: currentPlatform.toLowerCase(),
         productId: deriveProductId(productInfo.url, productInfo.title),
-        title: productInfo.title || '',
+        productType,
+        title: customTitle,
         sourceUrl: productInfo.url || '',
         assets
     };
@@ -896,6 +1022,8 @@ async function sendToWorkbench() {
         } else {
             showStatus('已发送到 Workbench，正在下载素材', 'success');
         }
+        // 发送成功后自动关闭弹窗，让 Workbench 后台下载
+        setTimeout(() => window.close(), 600);
     } catch (e) {
         console.error('[TemuTools] sendToWorkbench error:', e);
         const msg = e?.message || String(e);

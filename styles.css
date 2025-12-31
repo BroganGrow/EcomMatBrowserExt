@@ -528,6 +528,39 @@ footer {
     gap: 8px;
 }
 
+.footer-form {
+    display: grid;
+    grid-template-columns: 1.2fr 2fr;
+    gap: 8px 12px;
+    margin-bottom: 8px;
+}
+
+.footer-form .form-group {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.footer-form label {
+    font-size: 12px;
+    color: var(--text-secondary);
+}
+
+.footer-form input,
+.footer-form select {
+    width: 100%;
+    padding: 8px;
+    border-radius: 6px;
+    border: 1px solid var(--border-color);
+    background: #fff;
+    font-size: 13px;
+    color: var(--text-main);
+}
+
+.footer-form select {
+    cursor: pointer;
+}
+
 .btn {
     flex: 1;
     border: none;

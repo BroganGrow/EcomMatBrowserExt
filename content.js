@@ -1339,3 +1339,6 @@ function getPddPifaOriginalImageUrl(img) {
 
     return url;
 }
+
+// IIFE 结束
+})();
