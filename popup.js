@@ -59,6 +59,7 @@ const elements = {
     applyDefaultEndpoint: document.getElementById('applyDefaultEndpoint'),
     applyDefaultToken: document.getElementById('applyDefaultToken'),
     retryHealthBtn: document.getElementById('retryHealthBtn'),
+    openWorkbenchBtn: document.getElementById('openWorkbenchBtn'),
     globalLoading: document.getElementById('globalLoading'),
     loadingContent: document.getElementById('loadingContent'),
     errorContent: document.getElementById('errorContent'),
@@ -262,6 +263,8 @@ async function initProductData(retryCount = 0) {
                             renderError('激活并重试失败: ' + finalError.message);
                         }
                     }, 500);
+                } else {
+                    renderError('激活失败：请在扩展管理中刷新插件，或在商品页刷新后再试');
                 }
             } else {
                 renderError('连接异常: ' + errorMsg);
@@ -565,6 +568,16 @@ function setupEventListeners() {
                 elements.workbenchToken.value = DEFAULT_TOKEN;
                 saveSettings();
                 showStatus('已使用默认 Token', 'info');
+            }
+        });
+    }
+    if (elements.openWorkbenchBtn) {
+        elements.openWorkbenchBtn.addEventListener('click', () => {
+            try {
+                window.open('temuworkbench://open', '_self');
+                showStatus('正在尝试启动 Workbench...', 'info');
+            } catch (e) {
+                showStatus('无法唤起 Workbench，请手动启动后重试', 'error');
             }
         });
     }
@@ -1013,6 +1026,14 @@ async function sendToWorkbench() {
     const healthOk = await checkWorkbenchHealth(true);
     if (!healthOk) {
         showStatus('发送失败: Workbench 本地服务未启动或端口不可达', 'error');
+        try {
+            const confirmOpen = confirm('检测到 Workbench 未启动，是否尝试打开 Workbench？');
+            if (confirmOpen) {
+                window.open('temuworkbench://open', '_self');
+            }
+        } catch (e) {
+            // ignore
+        }
         return;
     }
 
