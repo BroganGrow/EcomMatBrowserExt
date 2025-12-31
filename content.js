@@ -164,7 +164,9 @@ function extractProductInfo() {
 }
 
 function getCleanUrl() {
-    return window.location.href.split('?')[0];
+    // 保留完整 URL（去掉 hash），避免丢失平台必需的 query 参数
+    const href = window.location.href || '';
+    return href.split('#')[0];
 }
 
 function getTitle() {
