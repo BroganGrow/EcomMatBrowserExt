@@ -121,8 +121,9 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
                 imagesWithMeta: []
             });
         }
+        return true; // 仅在处理并返回响应时保持消息通道
     }
-    return true; // 保持消息通道开放以支持异步响应
+    return false; // 其他消息不占用通道，避免误报 “message port closed”
 });
 
 // 初始化日志 - 确保在页面加载时输出

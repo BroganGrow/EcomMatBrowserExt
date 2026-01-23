@@ -991,7 +991,7 @@ async function sendToWorkbench() {
     }
     const selected = Array.from(selectedImages);
     if (selected.length === 0) {
-        showStatus('请先勾选需要发送的图片', 'error');
+        showStatus('请先勾选需要下载的图片', 'error');
         return;
     }
 
@@ -1006,34 +1006,7 @@ async function sendToWorkbench() {
         return;
     }
     if (!customTitle) {
-        showStatus('请填写发送标题', 'error');
-        return;
-    }
-    if (customTitle.length > 20) {
-        showStatus('标题过长（限20个字符内）', 'error');
-        return;
-    }
-
-    if (!typeTouched || !titleTouched) {
-        const proceed = confirm('产品类型或标题尚未确认，确定直接发送到 Workbench 吗？');
-        if (!proceed) {
-            showStatus('已取消发送，请先确认产品类型与标题', 'info');
-            return;
-        }
-    }
-
-    // 发送前做健康检查
-    const healthOk = await checkWorkbenchHealth(true);
-    if (!healthOk) {
-        showStatus('发送失败: Workbench 本地服务未启动或端口不可达', 'error');
-        try {
-            const confirmOpen = confirm('检测到 Workbench 未启动，是否尝试打开 Workbench？');
-            if (confirmOpen) {
-                window.open('temuworkbench://open', '_self');
-            }
-        } catch (e) {
-            // ignore
-        }
+        showStatus('请填写标题', 'error');
         return;
     }
 
@@ -1052,7 +1025,7 @@ async function sendToWorkbench() {
         });
 
     if (assets.length === 0) {
-        showStatus('没有可发送的图片，请重新选择', 'error');
+        showStatus('没有可下载的图片，请重新选择', 'error');
         return;
     }
 
@@ -1067,48 +1040,39 @@ async function sendToWorkbench() {
 
     if (elements.sendWorkbenchBtn) {
         elements.sendWorkbenchBtn.disabled = true;
-        elements.sendWorkbenchBtn.innerHTML = '<span class="loading-spinner" style="width:12px;height:12px;border-width:2px;margin:0"></span> 发送中...';
+        elements.sendWorkbenchBtn.innerHTML = '<span class="loading-spinner" style="width:12px;height:12px;border-width:2px;margin:0"></span> 提交中...';
     }
-    showStatus('正在发送到 Workbench...', 'info');
 
-    try {
-        const resp = await fetch(`${endpoint}/api/import/product`, {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'X-Workbench-Token': workbenchToken || 'temu-workbench-local-token'
-            },
-            body: JSON.stringify(payload)
-        });
-        const data = await resp.json().catch(() => ({}));
-        if (!resp.ok) {
-            throw new Error(data.error || `HTTP ${resp.status}`);
+    chrome.runtime.sendMessage({
+        type: 'WORKBENCH_IMPORT_PRODUCT',
+        endpoint,
+        token: workbenchToken || DEFAULT_TOKEN,
+        payload
+    }, (response) => {
+        // 若后台未注册/脚本异常，会触发 lastError；此时保留弹窗并提示用户
+        if (chrome.runtime.lastError) {
+            console.error('[TemuTools] sendToWorkbench runtime error:', chrome.runtime.lastError);
+            showStatus('提交失败: ' + chrome.runtime.lastError.message, 'error');
+            if (elements.sendWorkbenchBtn) {
+                elements.sendWorkbenchBtn.disabled = false;
+                elements.sendWorkbenchBtn.innerHTML = '<span class="icon">⬇️</span> 下载到工作台';
+            }
+            return;
         }
-        if (data.exists) {
-            showStatus('已存在，跳过重复创建', 'info');
-        } else {
-            showStatus('已发送到 Workbench，正在下载素材', 'success');
+
+        if (response && response.ok === false) {
+            const msg = response.error || '未知错误';
+            showStatus('提交失败: ' + msg, 'error');
+            if (elements.sendWorkbenchBtn) {
+                elements.sendWorkbenchBtn.disabled = false;
+                elements.sendWorkbenchBtn.innerHTML = '<span class="icon">⬇️</span> 下载到工作台';
+            }
+            return;
         }
-        // 发送成功后自动关闭弹窗，让 Workbench 后台下载
-        setTimeout(() => window.close(), 600);
-    } catch (e) {
-        console.error('[TemuTools] sendToWorkbench error:', e);
-        const msg = e?.message || String(e);
-        showStatus('发送失败: ' + msg, 'error');
-        if (elements.status) {
-            const hint = document.createElement('div');
-            hint.style.color = '#ff7875';
-            hint.style.marginTop = '8px';
-            hint.textContent = '请确认 Workbench 已打开并初始化工作区（默认 127.0.0.1:17890 / token 配置正确）。';
-            elements.status.innerHTML = elements.status.innerHTML; // 清理旧提示
-            elements.status.appendChild(hint);
-        }
-    } finally {
-        if (elements.sendWorkbenchBtn) {
-            elements.sendWorkbenchBtn.disabled = false;
-            elements.sendWorkbenchBtn.innerHTML = '<span class="icon">📨</span> 发送到 Workbench';
-        }
-    }
+
+        // 已成功提交到 Workbench：下载完成后由 Workbench 侧发系统通知
+        window.close();
+    });
 }
 
 async function copyTitleToClipboard() {

@@ -263,19 +263,19 @@
     </main>
 
     <footer class="hidden">
-        <div class="footer-form">
-            <div class="form-group">
-                <label for="productTypeSelect">产品类型</label>
-                <select id="productTypeSelect">
-                    <option value="">加载中...</option>
-                </select>
+            <div class="footer-form">
+                <div class="form-group">
+                    <label for="productTypeSelect">产品类型</label>
+                    <select id="productTypeSelect">
+                        <option value="">加载中...</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="productTitleInput">下载标题</label>
+                    <input type="text" id="productTitleInput" placeholder="可修改下载到工作台的标题">
+                </div>
             </div>
-            <div class="form-group">
-                <label for="productTitleInput">发送标题</label>
-                <input type="text" id="productTitleInput" placeholder="可修改发送到 Workbench 的标题">
-            </div>
-        </div>
-        <div class="footer-actions">
+            <div class="footer-actions">
             <button id="downloadBtn" class="btn btn-secondary">
                 <span class="icon">⬇️</span>
                 单独下载 (<span id="selectedCount">0</span>)
@@ -285,8 +285,8 @@
                 打包下载 (ZIP)
             </button>
             <button id="sendWorkbenchBtn" class="btn btn-primary">
-                <span class="icon">📨</span>
-                发送到 Workbench
+                <span class="icon">⬇️</span>
+                下载到工作台
             </button>
         </div>
         <div id="status" class="status-bar"></div>
