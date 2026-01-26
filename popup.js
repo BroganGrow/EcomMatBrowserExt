@@ -26,6 +26,9 @@ let typeTouched = false;
 const DEFAULT_ENDPOINT = 'http://127.0.0.1:17890';
 const DEFAULT_TOKEN = 'temu-workbench-local-token';
 
+const ICON_ZIP_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8v13H3V8" /><path d="M1 3h22v5H1z" /><path d="M10 12h4" /><path d="M10 16h4" /></svg>';
+const ICON_DOWNLOAD_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><path d="M7 10l5 5 5-5" /><path d="M12 15V3" /></svg>';
+
 // DOM Elements
 const elements = {
     productInfo: document.getElementById('productInfo'),
@@ -67,6 +70,12 @@ const elements = {
     errorMessage: document.getElementById('errorMessage'),
     productTypeSelect: document.getElementById('productTypeSelect'),
     productTitleInput: document.getElementById('productTitleInput'),
+    titleEditModal: document.getElementById('titleEditModal'),
+    titleEditInput: document.getElementById('titleEditInput'),
+    titleEditCount: document.getElementById('titleEditCount'),
+    titleEditOriginalTitle: document.getElementById('titleEditOriginalTitle'),
+    titleEditCancel: document.getElementById('titleEditCancel'),
+    titleEditConfirm: document.getElementById('titleEditConfirm'),
     main: document.querySelector('main'),
     footer: document.querySelector('footer')
 };
@@ -853,7 +862,7 @@ async function downloadPacked() {
         showStatus('打包失败: ' + e.message, 'error');
     } finally {
         elements.packBtn.disabled = false;
-        elements.packBtn.innerHTML = '<span class="icon">📦</span> 打包下载 (ZIP)';
+        elements.packBtn.innerHTML = `<span class="icon" aria-hidden="true">${ICON_ZIP_SVG}</span> 打包下载 (ZIP)`;
     }
 }
 
@@ -999,7 +1008,7 @@ async function sendToWorkbench() {
     // 安全去尾斜杠（无需正则 flags）
     const endpoint = (workbenchEndpoint || 'http://127.0.0.1:17890').replace(/\/$/, '');
     const productType = (elements.productTypeSelect?.value || '').trim();
-    const customTitle = (elements.productTitleInput?.value || '').trim();
+    let customTitle = (elements.productTitleInput?.value || '').trim();
 
     if (!productType) {
         showStatus('请选择产品类型', 'error');
@@ -1008,6 +1017,19 @@ async function sendToWorkbench() {
     if (!customTitle) {
         showStatus('请填写标题', 'error');
         return;
+    }
+
+    // 下载标题用于 Workbench 产品树展示：超过 15 字强制弹窗编辑
+    if (customTitle.length > 15) {
+        const edited = await promptShortTitleForWorkbench(customTitle, productInfo?.title || '');
+        if (!edited) {
+            showStatus('已取消提交', 'info');
+            return;
+        }
+        customTitle = edited;
+        if (elements.productTitleInput) {
+            elements.productTitleInput.value = customTitle;
+        }
     }
 
     const imagesWithMeta = productInfo.imagesWithMeta || productInfo.images.map(url => ({ url, isDuplicate: false }));
@@ -1033,7 +1055,9 @@ async function sendToWorkbench() {
         platform: currentPlatform.toLowerCase(),
         productId: deriveProductId(productInfo.url, productInfo.title),
         productType,
-        title: customTitle,
+        title: customTitle, // 兼容旧版本 Workbench
+        shortTitle: customTitle,
+        fullTitle: (productInfo?.title || customTitle || '').trim(),
         sourceUrl: productInfo.url || '',
         assets
     };
@@ -1055,7 +1079,7 @@ async function sendToWorkbench() {
             showStatus('提交失败: ' + chrome.runtime.lastError.message, 'error');
             if (elements.sendWorkbenchBtn) {
                 elements.sendWorkbenchBtn.disabled = false;
-                elements.sendWorkbenchBtn.innerHTML = '<span class="icon">⬇️</span> 下载到工作台';
+                elements.sendWorkbenchBtn.innerHTML = `<span class="icon" aria-hidden="true">${ICON_DOWNLOAD_SVG}</span> 下载到工作台`;
             }
             return;
         }
@@ -1065,13 +1089,96 @@ async function sendToWorkbench() {
             showStatus('提交失败: ' + msg, 'error');
             if (elements.sendWorkbenchBtn) {
                 elements.sendWorkbenchBtn.disabled = false;
-                elements.sendWorkbenchBtn.innerHTML = '<span class="icon">⬇️</span> 下载到工作台';
+                elements.sendWorkbenchBtn.innerHTML = `<span class="icon" aria-hidden="true">${ICON_DOWNLOAD_SVG}</span> 下载到工作台`;
             }
             return;
         }
 
         // 已成功提交到 Workbench：下载完成后由 Workbench 侧发系统通知
         window.close();
+    });
+}
+
+function promptShortTitleForWorkbench(initialShortTitle, fullTitle) {
+    return new Promise((resolve) => {
+        const modal = elements.titleEditModal;
+        const input = elements.titleEditInput;
+        const count = elements.titleEditCount;
+        const original = elements.titleEditOriginalTitle;
+        const btnCancel = elements.titleEditCancel;
+        const btnConfirm = elements.titleEditConfirm;
+
+        if (!modal || !input || !count || !btnCancel || !btnConfirm) {
+            resolve(null);
+            return;
+        }
+
+        let closed = false;
+        const close = (result) => {
+            if (closed) return;
+            closed = true;
+            modal.classList.add('hidden');
+            cleanup();
+            resolve(result);
+        };
+
+        const updateCount = () => {
+            const v = String(input.value || '').trim();
+            count.textContent = `${v.length}/15`;
+            count.style.color = v.length >= 15 ? '#ff4d4f' : '#999';
+            input.style.borderColor = '';
+        };
+
+        const confirm = () => {
+            const v = String(input.value || '').trim();
+            if (!v) {
+                input.style.borderColor = '#ff4d4f';
+                count.style.color = '#ff4d4f';
+                input.focus();
+                return;
+            }
+            close(v);
+        };
+
+        const onKeyDown = (e) => {
+            if (e.key === 'Escape') {
+                e.preventDefault();
+                close(null);
+                return;
+            }
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                confirm();
+            }
+        };
+
+        const onOverlayMouseDown = (e) => {
+            if (e.target === modal) close(null);
+        };
+
+        const cleanup = () => {
+            input.removeEventListener('input', updateCount);
+            btnCancel.removeEventListener('click', onCancel);
+            btnConfirm.removeEventListener('click', onConfirm);
+            modal.removeEventListener('mousedown', onOverlayMouseDown);
+            document.removeEventListener('keydown', onKeyDown);
+        };
+
+        const onCancel = () => close(null);
+        const onConfirm = () => confirm();
+
+        input.value = String(initialShortTitle || '').trim().slice(0, 15);
+        if (original) original.textContent = String(fullTitle || '').trim() || '-';
+        updateCount();
+
+        modal.classList.remove('hidden');
+        setTimeout(() => input.focus(), 0);
+
+        input.addEventListener('input', updateCount);
+        btnCancel.addEventListener('click', onCancel);
+        btnConfirm.addEventListener('click', onConfirm);
+        modal.addEventListener('mousedown', onOverlayMouseDown);
+        document.addEventListener('keydown', onKeyDown);
     });
 }
 

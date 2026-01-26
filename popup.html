@@ -280,17 +280,53 @@
                 <span class="icon">⬇️</span>
                 单独下载 (<span id="selectedCount">0</span>)
             </button>
-            <button id="packBtn" class="btn btn-primary">
-                <span class="icon">📦</span>
+            <button id="packBtn" class="btn btn-success">
+                <span class="icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M21 8v13H3V8" />
+                        <path d="M1 3h22v5H1z" />
+                        <path d="M10 12h4" />
+                        <path d="M10 16h4" />
+                    </svg>
+                </span>
                 打包下载 (ZIP)
             </button>
             <button id="sendWorkbenchBtn" class="btn btn-primary">
-                <span class="icon">⬇️</span>
+                <span class="icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                        <path d="M7 10l5 5 5-5" />
+                        <path d="M12 15V3" />
+                    </svg>
+                </span>
                 下载到工作台
             </button>
         </div>
         <div id="status" class="status-bar"></div>
     </footer>
+
+    <!-- 下载标题过长时的编辑弹窗 -->
+    <div id="titleEditModal" class="title-edit-overlay hidden" role="dialog" aria-modal="true" aria-label="编辑下载标题">
+        <div class="title-edit-modal">
+            <div class="title-edit-title">编辑下载标题</div>
+            <div class="title-edit-desc">
+                <div>下载标题用于工作台产品树展示，建议 ≤ 15 字。</div>
+                <div class="title-edit-desc-sub">真实商品标题会自动保存为“最终上架标题”。</div>
+            </div>
+            <div class="title-edit-input-row">
+                <input type="text" id="titleEditInput" maxlength="15" placeholder="请输入 ≤ 15 字的下载标题">
+                <div id="titleEditCount" class="title-edit-count">0/15</div>
+            </div>
+            <div class="title-edit-original">
+                <div class="title-edit-original-label">真实标题（自动保存）：</div>
+                <div id="titleEditOriginalTitle" class="title-edit-original-value">-</div>
+            </div>
+            <div class="title-edit-actions">
+                <button id="titleEditCancel" class="btn btn-secondary" style="margin:0;">取消</button>
+                <button id="titleEditConfirm" class="btn btn-primary" style="margin:0;">确定并提交</button>
+            </div>
+        </div>
+    </div>
 
     <script src="jszip.min.js"></script>
     <script src="popup.js"></script>
